@@ -231,6 +231,35 @@
   .sucursal-report-btn { background: var(--accent); color: #fff; border: none; padding: 8px 18px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer; margin-left: auto; display: block; }
   .sucursal-report-btn:hover { background: var(--accent2); }
 
+  /* AVANCES CON CALIFICACIÓN */
+  .av-kpi { font-size: 24px; font-weight: 700; color: var(--text); }
+  .av-nota { font-size: 12px; color: var(--text2); margin: 8px 0; line-height: 1.45; }
+  .av-leyenda { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; font-size: 11px; color: var(--text2); margin-bottom: 10px; }
+  .av-pill { display: inline-block; min-width: 54px; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; text-align: center; }
+  .av-alto { background: #dcfce7; color: #166534; }
+  .av-medio { background: #fef3c7; color: #92400e; }
+  .av-bajo { background: #fee2e2; color: #991b1b; }
+  .av-cambio { display: block; font-size: 10px; margin-top: 2px; white-space: nowrap; }
+  .av-det { display: block; font-size: 10px; color: var(--text2); margin-top: 2px; white-space: nowrap; }
+  .av-th-sub { font-size: 9px; font-weight: 400; text-transform: none; white-space: nowrap; }
+  .av-table th { word-break: normal; }
+  .av-table th.num { min-width: 92px; }
+  .av-table th:not(.num) { white-space: nowrap; }
+  .av-table th:first-child, .av-table td:first-child { position: sticky; left: 0; background: var(--bg2); z-index: 1; }
+  .av-table thead th:first-child { background: var(--bg3); }
+  .av-table td.av-cen { font-weight: 700; color: var(--accent3); white-space: nowrap; }
+  .av-table td.av-vacio { color: var(--text3); }
+  .av-table tr.av-total td { background: var(--bg4); font-weight: 700; border-top: 2px solid var(--border2); }
+  .av-table tr.av-sel td { background: #eef4fb; }
+  .av-controles { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+  .av-controles { align-items: flex-end; }
+  .av-controles .av-pdf { margin-left: 0; height: 36px; }
+  .av-controles .av-pdf:disabled { opacity: 0.6; cursor: wait; }
+  .av-table .av-total-c { background: var(--bg4); font-weight: 700; }
+  .av-table td.av-cen .av-det { display: inline; margin-left: 4px; font-weight: 400; }
+  .av-controles label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 5px; }
+  .av-controles select { background: #fff; color: var(--text); border: 1px solid var(--border); padding: 8px 12px; border-radius: 7px; font-size: 12px; min-width: 210px; }
+
   /* MODAL CONFIRM ELIMINAR */
   #modal-confirm { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 600; align-items: center; justify-content: center; }
   #modal-confirm.open { display: flex; }
@@ -1003,8 +1032,59 @@
       <!-- TABLA RENGLONES CERRADOS VS NUEVOS -->
       <div class="section-header"><div class="section-title">Renglones Cerrados vs Nuevos — Última vs Penúltima Carga</div></div>
       <div class="comp-table-card" id="comp-renglon-section">
-        <h3 style="margin:0 0 10px 0;">Análisis de avance por pedido+código entre cargas</h3>
+        <h3 style="margin:0 0 10px 0;">Análisis de avance por renglón (pedido + número de renglón) entre cargas</h3>
         <div id="comp-renglon-table"></div>
+      </div>
+
+      <!-- AVANCES CON CALIFICACIÓN -->
+      <div class="section-header"><div class="section-title">Avances con Calificación por Centro</div></div>
+      <div class="comp-table-card">
+        <h3>Pedidos cerrados entre la Carga A y la Carga B — general, en alerta y por plazo de entrega</h3>
+        <div class="av-controles" id="comp-avance-controles" style="display:none;">
+          <div>
+            <label for="comp-avance-vista">Vista</label>
+            <select id="comp-avance-vista" onchange="avRenderAvance()">
+              <option value="centros">1. Centros en filas, plazos arriba</option>
+              <option value="plazos">2. Plazos en filas, centros arriba</option>
+            </select>
+          </div>
+          <button class="sucursal-report-btn av-pdf" onclick="avDescargarPdf('avance', this)">📄 Descargar PDF</button>
+        </div>
+        <div id="comp-avance-table"></div>
+      </div>
+
+      <!-- TENDENCIA POR CORTES -->
+      <div class="section-header"><div class="section-title">Tendencia de Avance por Cortes</div></div>
+      <div class="comp-table-card">
+        <div class="av-controles">
+          <div>
+            <label for="comp-tendencia-rango">Cortes a mostrar</label>
+            <select id="comp-tendencia-rango" onchange="avActualizarTendencia()">
+              <option value="ab">Entre las fechas A y B</option>
+              <option value="todo">Todo el historial</option>
+            </select>
+          </div>
+          <div>
+            <label for="comp-tendencia-vista">Vista</label>
+            <select id="comp-tendencia-vista" onchange="avRenderTendencia()">
+              <option value="centros">1. Centros en filas, plazos arriba</option>
+              <option value="cortes">2. Por corte</option>
+              <option value="plazos">3. Plazos en filas, centros arriba</option>
+            </select>
+          </div>
+          <div id="comp-tendencia-tramo-box">
+            <label for="comp-tendencia-tramo">Periodo a calificar</label>
+            <select id="comp-tendencia-tramo" onchange="avRenderTendencia()"></select>
+          </div>
+          <div>
+            <label for="comp-tendencia-indicador">Indicador en la gráfica y en la vista 2</label>
+            <select id="comp-tendencia-indicador" onchange="avRenderTendencia()"><option value="GEN">General</option></select>
+          </div>
+          <button class="sucursal-report-btn av-pdf" onclick="avDescargarPdf('tendencia', this)">📄 Descargar PDF</button>
+        </div>
+        <div id="comp-tendencia-msg"></div>
+        <div id="comp-avance-chart-box" style="display:none;position:relative;height:320px;margin-bottom:18px;"><canvas id="compChartAvance"></canvas></div>
+        <div id="comp-tendencia-tablas"></div>
       </div>
 
     </div><!-- end comp-resultado -->
@@ -1064,8 +1144,7 @@ async function sbCargarHistorialInicial() {
       'vtas:data->vtas',
       'centroData:data->centroData',
       'orgSummary:data->orgSummary',
-      'orgData:data->orgData',
-      'pedidoCodigoList:data->pedidoCodigoList'
+      'orgData:data->orgData'
     ].join(',');
 
     const resp = await fetch(`${SUPABASE_URL}/rest/v1/${SB_TABLE}?select=${encodeURIComponent(selectFields)}&order=ts.desc&limit=${LS_MAX}`, {
@@ -1180,6 +1259,15 @@ async function lsSaveCarga(data) {
   // En memoria se conserva el espejo completo (rawRows) para esta sesión;
   // a Supabase / localStorage se manda la versión ligera + espejo comprimido.
   const cargaObj = { ts: tsIso, filename: CURRENT_FILENAME, ...snapshot };
+  // Actualizar caché en memoria de inmediato (UI optimista). Debe ir antes de
+  // cualquier await: handleFile repinta historial y selectores en cuanto regresa.
+  _CARGAS_CACHE.unshift({ key, ...cargaObj });
+  if (_CARGAS_CACHE.length > LS_MAX) {
+    const removed = _CARGAS_CACHE.pop();
+    if (_SB_ONLINE) sbDeleteCargaRemote(removed.key);
+    else localStorage.removeItem(removed.key);
+  }
+
   const { rawRows, ...snapshotLigero } = snapshot;
   let rawGz = null;
   try {
@@ -1189,14 +1277,6 @@ async function lsSaveCarga(data) {
   }
   const dataGuardar = rawGz ? { ...snapshotLigero, rawGz, rawFormato: RAW_FORMATO } : snapshotLigero;
   const cargaLocal = { ts: tsIso, filename: CURRENT_FILENAME, ...dataGuardar };
-
-  // Actualizar caché en memoria de inmediato (UI optimista)
-  _CARGAS_CACHE.unshift({ key, ...cargaObj });
-  if (_CARGAS_CACHE.length > LS_MAX) {
-    const removed = _CARGAS_CACHE.pop();
-    if (_SB_ONLINE) sbDeleteCargaRemote(removed.key);
-    else localStorage.removeItem(removed.key);
-  }
 
   if (_SB_ONLINE) {
     try {
@@ -1263,7 +1343,8 @@ function buildSnapshot(rows) {
   const kumo = rows.filter(r => col(r,'Transaccion') === 'KUMO ENTREGAS').length;
   const vtas = rows.filter(r => col(r,'Transaccion') === 'ZVA05VTAS').length;
 
-  // Guardar listado único de Pedido+Código para comparación de renglones cerrados/nuevos
+  // Este listado ya no se usa aquí: los renglones cerrados/nuevos salen del detalle (avMarcarRenglones).
+  // Se sigue guardando para que las copias anteriores del dashboard puedan abrir las cargas nuevas.
   // Usamos un Set de "numeroPedido||codigo" para identificar renglones únicos
   const pedidoCodigoSet = new Set();
   const pedidoCodigoList = []; // [{ped, cod}] sin duplicados
@@ -2965,7 +3046,7 @@ async function loadCargaIntoDashboard(key) {
 
 
 function populateCompSelects() {
-  const cargas = lsGetAllCargas();
+  const cargas = lsGetAllCargas().sort((a, b) => compararCortes(b, a));
   const selA = document.getElementById('comp-sel-a');
   const selB = document.getElementById('comp-sel-b');
   const curA = selA.value, curB = selB.value;
@@ -2973,8 +3054,8 @@ function populateCompSelects() {
   [selA, selB].forEach(sel => {
     sel.innerHTML = '<option value="">— Seleccionar —</option>';
     cargas.forEach(c => {
-      const fecha = new Date(c.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
-      const opt = new Option(`${c.filename} · ${fecha}`, c.key);
+      const subida = new Date(c.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+      const opt = new Option(`${avFecha(fechaCorte(c))} · ${c.filename} (subido ${subida})`, c.key);
       sel.appendChild(opt);
     });
   });
@@ -3034,7 +3115,7 @@ function onCompFilterChange() {
   }
 }
 
-function runComparacion() {
+async function runComparacion() {
   const keyA = document.getElementById('comp-sel-a').value;
   const keyB = document.getElementById('comp-sel-b').value;
   if (!keyA || !keyB) { showToast('⚠️ Selecciona dos cargas para comparar'); return; }
@@ -3044,6 +3125,14 @@ function runComparacion() {
   const cA = cargas.find(c => c.key === keyA);
   const cB = cargas.find(c => c.key === keyB);
   if (!cA || !cB) { showToast('Error: no se encontraron los datos'); return; }
+
+  // Los renglones se leen antes de pintar para que pantalla, informes y correo usen lo mismo
+  const token = ++COMP_TOKEN;
+  AV_TOKEN++;
+  avBotonComparar(true);
+  const par = await avLeerPar(cA, cB);
+  if (token !== COMP_TOKEN) return;
+  avBotonComparar(false);
 
   const centroFiltro = document.getElementById('comp-filter-centro').value;
   const orgFiltro = document.getElementById('comp-filter-org').value;
@@ -3080,16 +3169,25 @@ function runComparacion() {
   document.getElementById('comp-resultado').style.display = 'block';
 
   // Guardar estado actual de comparación para el export Word
-  window._lastCompState = { cA, cB, centrosA, centrosB, centroFiltro, orgFiltro, txFiltro };
+  const reng = { ...avMarcarRenglones(par.idxA, par.idxB), aviso: par.aviso };
+  window._lastCompState = { cA, cB, centrosA, centrosB, centroFiltro, orgFiltro, txFiltro, ...reng };
 
   renderCompKPIs(cA, cB, centroFiltro, centrosA, centrosB);
   renderCompCharts(cA, cB, centrosA, centrosB);
   renderCompPlazoTable(cA, cB, centrosA, centrosB);
-  renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, txFiltro);
+  renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, reng);
   renderCompSucursalTable(cA, cB, centrosA, centrosB);
+  renderCompAvances(cA, cB, { centro: centroFiltro, org: orgFiltro, tx: txFiltro }, par);
+}
+
+function avBotonComparar(leyendo) {
+  document.querySelector('.btn-comp-run').textContent = leyendo ? '⏳ Leyendo renglones…' : '▶ Comparar';
 }
 
 function clearComparacion() {
+  COMP_TOKEN++; // cancela lecturas de cortes en curso
+  AV_TOKEN++;
+  avBotonComparar(false);
   document.getElementById('comp-resultado').style.display = 'none';
   document.getElementById('comp-empty').style.display = 'block';
   document.getElementById('comp-sel-a').value = '';
@@ -3387,8 +3485,8 @@ async function descargarPDFsPorCentroZip() {
     const zip = new JSZip();
     const ts = new Date().toISOString().slice(0,10).replace(/-/g,'');
 
-    const fechaA = new Date(cA.ts).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'2-digit' }).replace(/\s/g,'/');
-    const fechaB = new Date(cB.ts).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'2-digit' }).replace(/\s/g,'/');
+    const fechaA = fechaCorte(cA).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'2-digit' }).replace(/\s/g,'/');
+    const fechaB = fechaCorte(cB).toLocaleDateString('es-MX', { day:'2-digit', month:'short', year:'2-digit' }).replace(/\s/g,'/');
     const filtroLabel = [centroFiltro&&`Centro: ${centroFiltro}`, orgFiltro&&`Org: ${orgFiltro}`, txFiltro&&`Tx: ${txFiltro}`].filter(Boolean).join(' · ') || 'Todos los centros';
 
     // Tabla 1 — Indicadores Globales (siempre 1 sola para el filtro activo)
@@ -3422,21 +3520,6 @@ async function descargarPDFsPorCentroZip() {
 
     // Tabla 5 — renglones cerrados/nuevos por centro
     const renByCentro = window._renglonByCentro || {};
-    let listA = cA.pedidoCodigoList||[], listB = cB.pedidoCodigoList||[];
-    if (centroFiltro) { listA=listA.filter(x=>x.cen===centroFiltro); listB=listB.filter(x=>x.cen===centroFiltro); }
-    if (orgFiltro) {
-      const odA=cA.orgData||{}, odB=cB.orgData||{};
-      listA=listA.filter(x=>odA[x.cen]===orgFiltro);
-      listB=listB.filter(x=>odB[x.cen]===orgFiltro);
-    }
-    const keyFn = x=>x.ped+'||'+x.cod+'||'+x.cen;
-    const setA=new Set(listA.map(keyFn)), setB=new Set(listB.map(keyFn));
-    const totalA=listA.length, totalB=listB.length;
-    const cerradosTotal=listA.filter(x=>!setB.has(keyFn(x))).length;
-    const nuevosTotal  =listB.filter(x=>!setA.has(keyFn(x))).length;
-    const permanecenTotal=listA.filter(x=>setB.has(keyFn(x))).length;
-    const pctAvGlobal = totalA>0?((cerradosTotal/totalA)*100).toFixed(1):'0.0';
-    const pctNuGlobal = totalB>0?((nuevosTotal/totalB)*100).toFixed(1):'0.0';
 
     // Centros distintos que participan (para generar un doc por cada uno O uno global si no hay lista)
     // Si hay filtro de centro → un solo PDF. Si no → un PDF por centro presente en centrosB
@@ -3493,14 +3576,13 @@ async function descargarPDFsPorCentroZip() {
       const plazosC = [...prioP,...restP];
 
       // Renglones de este centro — calcular directamente
-      const lAc = (cA.pedidoCodigoList||[]).filter(x=>x.cen===centro);
-      const lBc = (cB.pedidoCodigoList||[]).filter(x=>x.cen===centro);
+      const lAc = cs.renA.filter(x=>x.cen===centro);
+      const lBc = cs.renB.filter(x=>x.cen===centro);
+      const rv = v => cs.detalle ? v : '—'; // sin detalle no se puede afirmar "0 cerrados"
       const totAc = lAc.length, totBc = lBc.length;
-      const kFc = x => x.ped+'||'+x.cod;
-      const sAc = new Set(lAc.map(kFc)), sBc = new Set(lBc.map(kFc));
-      const cerradosC  = lAc.filter(x => !sBc.has(kFc(x))).length;
-      const nuevosC    = lBc.filter(x => !sAc.has(kFc(x))).length;
-      const permanecenC = lAc.filter(x =>  sBc.has(kFc(x))).length;
+      const cerradosC  = lAc.filter(x => !x.sigue).length;
+      const nuevosC    = lBc.filter(x => !x.sigue).length;
+      const permanecenC = lAc.filter(x =>  x.sigue).length;
       const pctAvC = totAc>0 ? (cerradosC/totAc*100) : 0;
       const pctNuC = totBc>0 ? (nuevosC/totBc*100)   : 0;
       const renC = { cerrados:cerradosC, nuevos:nuevosC, pctAvance:pctAvC, pctNuevos:pctNuC };
@@ -3681,16 +3763,16 @@ async function descargarPDFsPorCentroZip() {
       <th class="tc ambar">% Nuevos</th>
     </tr>
     <tr class="bg1">
-      <td class="tc" style="font-weight:bold;">${fmt(totAc)}</td>
-      <td class="tc" style="font-weight:bold;">${fmt(totBc)}</td>
-      <td class="tc" style="font-weight:bold;color:#1E8449;font-size:10pt;">${fmt(renC.cerrados)}</td>
-      <td class="tc" style="font-weight:bold;color:#1E8449;font-size:10pt;">${renC.pctAvance>0?renC.pctAvance.toFixed(1):'0.0'}%</td>
-      <td class="tc" style="font-weight:bold;">${fmt(permanecenC)}</td>
-      <td class="tc" style="font-weight:bold;color:#B8860B;font-size:10pt;">${fmt(renC.nuevos)}</td>
-      <td class="tc" style="font-weight:bold;color:#B8860B;font-size:10pt;">${renC.pctNuevos>0?renC.pctNuevos.toFixed(1):'0.0'}%</td>
+      <td class="tc" style="font-weight:bold;">${rv(fmt(totAc))}</td>
+      <td class="tc" style="font-weight:bold;">${rv(fmt(totBc))}</td>
+      <td class="tc" style="font-weight:bold;color:#1E8449;font-size:10pt;">${rv(fmt(renC.cerrados))}</td>
+      <td class="tc" style="font-weight:bold;color:#1E8449;font-size:10pt;">${rv(renC.pctAvance.toFixed(1)+'%')}</td>
+      <td class="tc" style="font-weight:bold;">${rv(fmt(permanecenC))}</td>
+      <td class="tc" style="font-weight:bold;color:#B8860B;font-size:10pt;">${rv(fmt(renC.nuevos))}</td>
+      <td class="tc" style="font-weight:bold;color:#B8860B;font-size:10pt;">${rv(renC.pctNuevos.toFixed(1)+'%')}</td>
     </tr>
     </table>
-    ${totAc===0&&totBc===0?`<p style="color:#888;font-style:italic;font-size:7.5pt;margin-top:4px;">⚠️ Requiere cargas guardadas con versión actualizada del dashboard.</p>`:''}
+    ${!cs.detalle?`<p style="color:#888;font-style:italic;font-size:7.5pt;margin-top:4px;">⚠️ Una de las cargas no tiene disponible el detalle de renglones.</p>`:''}
   </td>
 </tr>
 </table>
@@ -3710,7 +3792,7 @@ ${(()=>{
     const av=renC.pctAvance.toFixed(1);
     const cAv=parseFloat(av)>=50?'#1E8449':'#C0392B';
     lines.push(`<p><span style="color:${cAv};font-weight:bold;">📋</span> Avance: ${av}% de renglones cerrados (${fmt(renC.cerrados)}). Meta: superar 50%.</p>`);
-    if(renC.nuevos>renC.cerrados) lines.push(`<p><span style="color:#C0392B;font-weight:bold;">⚠</span> Nuevos pedidos (${fmt(renC.nuevos)}) superan a los cerrados (${fmt(renC.cerrados)}). La carga neta aumentó.</p>`);
+    if(renC.nuevos>renC.cerrados) lines.push(`<p><span style="color:#C0392B;font-weight:bold;">⚠</span> Renglones nuevos (${fmt(renC.nuevos)}) superan a los cerrados (${fmt(renC.cerrados)}). La carga neta aumentó.</p>`);
   }
   lines.push(`<p><span style="color:${O};font-weight:bold;">🔧</span> Acción: validar inventario disponible y liberar renglones de entrega inmediata en las próximas 24h.</p>`);
   lines.push(`<p style="color:#555;margin-top:4px;">Cada área debe trabajar en los procesos establecidos y cumplir con su parte, ya que el incumplimiento de procesos es causa raíz del problema.</p>`);
@@ -3967,24 +4049,22 @@ function buildInformeCentroHtml(centro, cs) {
   const PRIO = ['ENTREGA INMEDIATA','ENVÍO A DOMICILIO'];
   const logoTag = getLogoTag(36);
 
-  const fechaA = new Date(cA.ts).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'2-digit'}).replace(/\s/g,'/');
-  const fechaB = new Date(cB.ts).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'2-digit'}).replace(/\s/g,'/');
+  const fechaA = fechaCorte(cA).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'2-digit'}).replace(/\s/g,'/');
+  const fechaB = fechaCorte(cB).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'2-digit'}).replace(/\s/g,'/');
   const filtroLabel = [centroFiltro&&`Centro: ${centroFiltro}`, orgFiltro&&`Org: ${orgFiltro}`, txFiltro&&`Tx: ${txFiltro}`].filter(Boolean).join(' · ') || 'Todos los centros';
 
   const dA = centrosA[centro]||{}, dB = centrosB[centro]||{};
   const allP = [...new Set([...Object.keys(dA.plazos||{}),...Object.keys(dB.plazos||{})])];
   const plazosC = [...PRIO.filter(p=>allP.includes(p)), ...allP.filter(p=>!PRIO.includes(p)).sort()];
 
-  // Renglones — calcular directamente desde pedidoCodigoList filtrado por centro
-  let listA = (cA.pedidoCodigoList||[]).filter(x=>x.cen===centro);
-  let listB = (cB.pedidoCodigoList||[]).filter(x=>x.cen===centro);
+  // Renglones reales de este centro
+  const listA = cs.renA.filter(x=>x.cen===centro);
+  const listB = cs.renB.filter(x=>x.cen===centro);
+  const rv = v => cs.detalle ? v : '—'; // sin detalle no se puede afirmar "0 cerrados"
   const totAc = listA.length, totBc = listB.length;
-  const keyFnR = x => x.ped+'||'+x.cod;
-  const setAr = new Set(listA.map(keyFnR));
-  const setBr = new Set(listB.map(keyFnR));
-  const cerradosC  = listA.filter(x => !setBr.has(keyFnR(x))).length;
-  const nuevosC    = listB.filter(x => !setAr.has(keyFnR(x))).length;
-  const permanecenC = listA.filter(x =>  setBr.has(keyFnR(x))).length;
+  const cerradosC  = listA.filter(x => !x.sigue).length;
+  const nuevosC    = listB.filter(x => !x.sigue).length;
+  const permanecenC = listA.filter(x =>  x.sigue).length;
   const pctAvanceC = totAc>0 ? (cerradosC/totAc*100) : 0;
   const pctNuevosC = totBc>0 ? (nuevosC/totBc*100)   : 0;
   const ren = { cerrados:cerradosC, nuevos:nuevosC, pctAvance:pctAvanceC, pctNuevos:pctNuevosC, balance:cerradosC-nuevosC };
@@ -4015,7 +4095,7 @@ function buildInformeCentroHtml(centro, cs) {
   if(ren.cerrados>0||ren.nuevos>0){
     const av=ren.pctAvance.toFixed(1), cAv=parseFloat(av)>=50?'#1E8449':'#C0392B';
     bullets.push(`<p style="margin:4px 0;font-size:8.5pt;"><span style="color:${cAv};font-weight:bold;">📋</span> Avance: ${av}% de renglones cerrados (${fmt(ren.cerrados)}). Meta: superar 50%.</p>`);
-    if(ren.nuevos>ren.cerrados) bullets.push(`<p style="margin:4px 0;font-size:8.5pt;"><span style="color:#C0392B;font-weight:bold;">⚠</span> Nuevos pedidos (${fmt(ren.nuevos)}) superan a los cerrados (${fmt(ren.cerrados)}). La carga neta aumentó.</p>`);
+    if(ren.nuevos>ren.cerrados) bullets.push(`<p style="margin:4px 0;font-size:8.5pt;"><span style="color:#C0392B;font-weight:bold;">⚠</span> Renglones nuevos (${fmt(ren.nuevos)}) superan a los cerrados (${fmt(ren.cerrados)}). La carga neta aumentó.</p>`);
   }
   bullets.push(`<p style="margin:4px 0;font-size:8.5pt;"><span style="color:${O};font-weight:bold;">🔧</span> Acción: validar inventario disponible y liberar renglones de entrega inmediata en las próximas 24h.</p>`);
   bullets.push(`<p style="margin-top:5px;font-size:8pt;color:#555;">Cada área debe trabajar en los procesos establecidos y cumplir con su parte, ya que el incumplimiento de procesos es causa raíz del problema.</p>`);
@@ -4131,13 +4211,13 @@ function buildInformeCentroHtml(centro, cs) {
         <th style="padding:4px 7px;background:#B8860B;color:#fff;font-size:7.5pt;border:1px solid #B8860B;text-align:center;">% Nuevos</th>
       </tr>
       <tr style="background:#EBF5FB;">
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;border:1px solid #BDC3C7;">${fmt(totAc)}</td>
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;border:1px solid #BDC3C7;">${fmt(totBc)}</td>
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#1E8449;font-size:10pt;border:1px solid #BDC3C7;">${fmt(ren.cerrados)}</td>
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#1E8449;font-size:10pt;border:1px solid #BDC3C7;">${ren.pctAvance>0?ren.pctAvance.toFixed(1):'0.0'}%</td>
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;border:1px solid #BDC3C7;">${fmt(permanecenC)}</td>
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#B8860B;font-size:10pt;border:1px solid #BDC3C7;">${fmt(ren.nuevos)}</td>
-        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#B8860B;font-size:10pt;border:1px solid #BDC3C7;">${ren.pctNuevos>0?ren.pctNuevos.toFixed(1):'0.0'}%</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;border:1px solid #BDC3C7;">${rv(fmt(totAc))}</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;border:1px solid #BDC3C7;">${rv(fmt(totBc))}</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#1E8449;font-size:10pt;border:1px solid #BDC3C7;">${rv(fmt(ren.cerrados))}</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#1E8449;font-size:10pt;border:1px solid #BDC3C7;">${rv(ren.pctAvance.toFixed(1)+'%')}</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;border:1px solid #BDC3C7;">${rv(fmt(permanecenC))}</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#B8860B;font-size:10pt;border:1px solid #BDC3C7;">${rv(fmt(ren.nuevos))}</td>
+        <td style="padding:5px 7px;text-align:center;font-weight:bold;color:#B8860B;font-size:10pt;border:1px solid #BDC3C7;">${rv(ren.pctNuevos.toFixed(1)+'%')}</td>
       </tr>
       </table>
     </td>
@@ -4186,8 +4266,8 @@ function exportarInformeSucursal() { exportarInformeComparacionCompleto(); }
 
 function buildInformeComparacionWord(cA, cB, centrosA, centrosB, centroFiltro, orgFiltro, txFiltro) {
   const dateStr = new Date().toLocaleDateString('es-MX', { weekday:'long', year:'numeric', month:'long', day:'numeric' });
-  const fechaA = new Date(cA.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
-  const fechaB = new Date(cB.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+  const fechaA = avFecha(fechaCorte(cA));
+  const fechaB = avFecha(fechaCorte(cB));
 
   function sumC(centros, field) { return Object.values(centros).reduce((s, d) => s + (d[field] || 0), 0); }
 
@@ -4459,24 +4539,20 @@ function buildInformeComparacionWord(cA, cB, centrosA, centrosB, centroFiltro, o
 ${(() => {
   const stateComp = window._lastCompState;
   if (!stateComp) return '<p style="color:#999;font-size:9pt;">Sin datos de comparación disponibles.</p>';
-  const { cA: csA, cB: csB } = stateComp;
-  let lA = (csA.pedidoCodigoList || []);
-  let lB = (csB.pedidoCodigoList || []);
-  if (lA.length === 0 && lB.length === 0) return '<p style="color:#999;font-size:9pt;">Las cargas no contienen datos de renglones (requiere versión actualizada).</p>';
-  const kF = x => x.ped + '||' + x.cod + '||' + x.cen;
-  const sA = new Set(lA.map(kF)), sB = new Set(lB.map(kF));
-  const cerr = lA.filter(x => !sB.has(kF(x))).length;
-  const nuev = lB.filter(x => !sA.has(kF(x))).length;
-  const perm = lA.filter(x => sB.has(kF(x))).length;
+  const { cA: csA, cB: csB, renA: lA, renB: lB } = stateComp;
+  if (!stateComp.detalle) return '<p style="color:#999;font-size:9pt;">Una de las cargas no tiene disponible el detalle de renglones.</p>';
+  const cerr = lA.filter(x => !x.sigue).length;
+  const nuev = lB.filter(x => !x.sigue).length;
+  const perm = lA.filter(x => x.sigue).length;
   const pctAv = lA.length > 0 ? ((cerr/lA.length)*100).toFixed(1) : '0.0';
   const pctNu = lB.length > 0 ? ((nuev/lB.length)*100).toFixed(1) : '0.0';
-  const fA = new Date(csA.ts).toLocaleDateString('es-MX', {dateStyle:'medium'});
-  const fB = new Date(csB.ts).toLocaleDateString('es-MX', {dateStyle:'medium'});
+  const fA = fechaCorte(csA).toLocaleDateString('es-MX', {dateStyle:'medium'});
+  const fB = fechaCorte(csB).toLocaleDateString('es-MX', {dateStyle:'medium'});
 
   // Group by centro
   function grp(arr) { const m={}; arr.forEach(x=>{m[x.cen]=(m[x.cen]||0)+1;}); return m; }
-  const cerrByCen = grp(lA.filter(x=>!sB.has(kF(x))));
-  const nuevByCen = grp(lB.filter(x=>!sA.has(kF(x))));
+  const cerrByCen = grp(lA.filter(x=>!x.sigue));
+  const nuevByCen = grp(lB.filter(x=>!x.sigue));
   const allCens = [...new Set([...Object.keys(cerrByCen),...Object.keys(nuevByCen)])].sort();
   const cenRows = allCens.map((cen, i) => {
     const totAc = lA.filter(x=>x.cen===cen).length;
@@ -4545,22 +4621,18 @@ ${(() => {
 
 
 // ===== TABLA RENGLONES CERRADOS VS NUEVOS =====
-function renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, txFiltro) {
+function renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, reng) {
   const el = document.getElementById('comp-renglon-table');
   if (!el) return;
 
-  // ── Listas base ──────────────────────────────────────────────────────────
-  let listA = (cA.pedidoCodigoList || []);
-  let listB = (cB.pedidoCodigoList || []);
-
-  if (listA.length === 0 && listB.length === 0) {
-    el.innerHTML = `<p style="color:var(--text2);font-size:12px;padding:12px 0;">
-      ⚠️ Esta función requiere que las cargas hayan sido guardadas con la versión actualizada del dashboard.<br>
-      <em>Carga un nuevo archivo Excel para habilitar el análisis de renglones cerrados vs nuevos.</em>
-    </p>`;
+  // ── Listas base: renglones reales (pedido + número de renglón) ────────────
+  if (!reng.detalle) {
+    el.innerHTML = avNota(reng.aviso);
     window._renglonByCentro = {};
     return;
   }
+  let listA = reng.renA;
+  let listB = reng.renB;
 
   // ── Aplicar filtros de comparación (mismo criterio que filtrarCentros) ──
   if (centroFiltro) {
@@ -4572,18 +4644,12 @@ function renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, txFiltro) {
     listA = listA.filter(x => odA[x.cen] === orgFiltro);
     listB = listB.filter(x => odB[x.cen] === orgFiltro);
   }
-  // txFiltro afecta qué renglones se contabilizan (kumo/vtas)
-  // pedidoCodigoList no tiene campo tx; si hay filtro de tx lo anotamos
-  // en los KPIs de resumen pero el listado de pares ped+cod+cen es el mismo.
+  // El filtro de transacción no aplica a esta tabla.
 
   // ── Calcular cerrados / nuevos / permanecen ───────────────────────────
-  const keyFn = x => x.ped + '||' + x.cod + '||' + x.cen;
-  const setA = new Set(listA.map(keyFn));
-  const setB = new Set(listB.map(keyFn));
-
-  const cerradosArr   = listA.filter(x => !setB.has(keyFn(x)));
-  const nuevosArr     = listB.filter(x => !setA.has(keyFn(x)));
-  const permanecenCount = listA.filter(x => setB.has(keyFn(x))).length;
+  const cerradosArr   = listA.filter(x => !x.sigue);
+  const nuevosArr     = listB.filter(x => !x.sigue);
+  const permanecenCount = listA.filter(x => x.sigue).length;
 
   const totalA = listA.length;
   const totalB = listB.length;
@@ -4628,8 +4694,8 @@ function renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, txFiltro) {
     };
   });
 
-  const fechaA = new Date(cA.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
-  const fechaB = new Date(cB.ts).toLocaleString('es-MX', { dateStyle: 'short', timeStyle: 'short' });
+  const fechaA = avFecha(fechaCorte(cA));
+  const fechaB = avFecha(fechaCorte(cB));
 
   let html = `
   <!-- Resumen global -->
@@ -4736,6 +4802,859 @@ function renderCompRenglonTable(cA, cB, centroFiltro, orgFiltro, txFiltro) {
   el.innerHTML = html;
 }
 
+// ============================================================
+//  AVANCES CON CALIFICACIÓN Y TENDENCIA POR CORTES (pestaña Comparación)
+//
+//  Calificación = pedidos cerrados ÷ pedidos que había en el corte base × 100.
+//  - Se sigue cada renglón por Numero de Pedido + Numero de Renglon. Cambiar de
+//    plazo, transacción o centro NO cuenta como cierre: el renglón sigue pendiente.
+//  - Un pedido se da por cerrado, en cada indicador, cuando ninguno de los
+//    renglones que tenía en ese indicador (general / alerta / plazo) sigue en
+//    el corte final. Los pedidos nuevos no afectan la calificación.
+//  - Alerta = misma regla del Analizador (anzGetAccion), evaluada a la fecha del corte.
+//  - Un centro que no aparece en el corte final NO se califica: no se puede saber
+//    si cerró todo o si ese Excel no lo incluía.
+// ============================================================
+const AV_VERSION = 3;      // subir si cambian las reglas de alerta o la estructura del índice
+const AV_IDX = {};         // índices ya calculados en esta sesión (key de carga → índice)
+let COMP_TOKEN = 0;        // descarta una comparación si se pide otra antes de que termine de leer
+let AV_TOKEN = 0;          // lo mismo para la tendencia
+let AV_STATE = null;
+
+// Fecha real del corte: la del nombre del archivo ("GK 23.10.2026.XLSX" → 23/10/2026),
+// porque el archivo se suele subir uno o varios días después. Se usa el día de subida si el
+// nombre no trae fecha o si parece un error: posterior a la subida o de más de un año antes.
+function fechaCorte(carga) {
+  const ts = new Date(carga.ts);
+  const subida = new Date(ts.getFullYear(), ts.getMonth(), ts.getDate(), 12);
+  const nombre = String(carga.filename || '');
+  let m = nombre.match(/(?:^|\D)(\d{1,2})[._\- ](\d{1,2})[._\- ](\d{4}|\d{2})(?!\d)/);
+  let dma = m && [+m[1], +m[2], +m[3] < 100 ? 2000 + +m[3] : +m[3]];
+  if (!dma) {
+    m = nombre.match(/(?:^|\D)(20\d{2})[._-]?(\d{2})[._-]?(\d{2})(?!\d)/); // 20261123 o 2026-11-23
+    dma = m && [+m[3], +m[2], +m[1]];
+  }
+  if (!dma) return subida;
+  const [d, mes, a] = dma;
+  const f = new Date(a, mes - 1, d, 12);
+  const existe = f.getFullYear() === a && f.getMonth() === mes - 1 && f.getDate() === d;
+  const dias = avDias(f, subida);
+  return existe && dias >= 0 && dias <= 365 ? f : subida;
+}
+// Orden de cortes: por fecha de corte y, si es la misma, por hora de subida
+function compararCortes(a, b) {
+  return fechaCorte(a) - fechaCorte(b) || new Date(a.ts) - new Date(b.ts);
+}
+// El Analizador interpreta la fecha del reporte como AAAA-MM-DD; se usa igual para las alertas
+function avFechaReporte(f) {
+  return new Date(`${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, '0')}-${String(f.getDate()).padStart(2, '0')}`);
+}
+
+// Índice compacto de un corte: sólo lo necesario para calificar (no guarda el Excel completo)
+function avConstruirIndice(rows, fecha) {
+  if (!rows || rows.length === 0) return null;
+  const headers = Object.keys(rows[0]);
+  const h = n => headers.find(x => x.trim() === n);
+  const kPed = h('Numero de Pedido'), kRen = h('Numero de Renglon'), kCen = h('Centro');
+  const kCls = h('Clase del Documento');
+  const kOrg = h('Organizacion de Ventas'), kPlz = h('Plazo de Entrega'), kTx = h('Transaccion');
+  if (!kPed || !kRen || !kCen) return null;
+
+  const rd = avFechaReporte(fecha);
+  const idx = { v: AV_VERSION, cen: [], org: [], plz: [], tx: [], ped: [], ren: [], c: [], p: [], t: [], a: [], z: [] };
+  const mCen = new Map(), mPlz = new Map(), mTx = new Map(), vistos = new Map();
+  const txt = v => String(v ?? '').trim();
+
+  rows.forEach(r => {
+    const ped = txt(r[kPed]);
+    if (!ped) return;
+    const ren = txt(r[kRen]);
+    const cen = txt(r[kCen]) || '(Sin centro)';
+    const plz = txt(r[kPlz]) || 'Sin dato';
+    const tx = txt(r[kTx]);
+    if (!mCen.has(cen)) { mCen.set(cen, idx.cen.length); idx.cen.push(cen); idx.org.push(txt(r[kOrg])); }
+    const plzN = anzNorm(plz);
+    if (!mPlz.has(plzN)) { mPlz.set(plzN, idx.plz.length); idx.plz.push(plz); }
+    if (!mTx.has(tx)) { mTx.set(tx, idx.tx.length); idx.tx.push(tx); }
+    const c = mCen.get(cen), p = mPlz.get(plzN), t = mTx.get(tx);
+    const alerta = anzGetAccion(r[kPlz], r, rd).estado === 'ALERTA' ? 1 : 0;
+    const k = `${ped}|${ren}|${c}|${p}|${t}`;
+    if (vistos.has(k)) { if (alerta) idx.a[vistos.get(k)] = 1; return; }
+    vistos.set(k, idx.ped.length);
+    idx.ped.push(ped); idx.ren.push(ren); idx.c.push(c); idx.p.push(p); idx.t.push(t); idx.a.push(alerta);
+    idx.z.push(txt(r[kCls]).toUpperCase() === 'ZAP0' ? 1 : 0);
+  });
+  return idx;
+}
+
+// --- Caché en el navegador (IndexedDB): cada corte se descarga una sola vez por equipo ---
+let _avDbPromise = null;
+function avDB() {
+  if (!_avDbPromise) _avDbPromise = new Promise((ok, no) => {
+    const q = indexedDB.open('gk_avance', 1);
+    q.onupgradeneeded = () => q.result.createObjectStore('idx');
+    q.onsuccess = () => ok(q.result);
+    q.onerror = () => no(q.error);
+  });
+  return _avDbPromise;
+}
+async function avCacheLeer(key) {
+  try {
+    const db = await avDB();
+    return await new Promise(ok => {
+      const q = db.transaction('idx').objectStore('idx').get(key);
+      q.onsuccess = () => ok(q.result || null);
+      q.onerror = () => ok(null);
+    });
+  } catch (e) { return null; }
+}
+async function avCacheGuardar(key, idx) {
+  try {
+    const vigentes = new Set(lsGetAllCargas().map(c => c.key));
+    const st = (await avDB()).transaction('idx', 'readwrite').objectStore('idx');
+    st.put(idx, key);
+    const q = st.getAllKeys();
+    q.onsuccess = () => q.result.forEach(k => { if (k !== key && !vigentes.has(k)) st.delete(k); });
+  } catch (e) { /* sin caché: se vuelve a calcular la próxima vez */ }
+}
+
+// Cargas anteriores a la compresión: filas completas sin comprimir (una carga a la vez)
+async function avDescargarFilasLegado(key) {
+  const sel = encodeURIComponent('rawRows:data->rawRows');
+  const resp = await fetch(`${SUPABASE_URL}/rest/v1/${SB_TABLE}?select=${sel}&key=eq.${encodeURIComponent(key)}&limit=1`, { headers: sbHeaders() });
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  const rows = await resp.json();
+  return rows[0] && Array.isArray(rows[0].rawRows) ? rows[0].rawRows : null;
+}
+
+// Devuelve el índice del corte, o null si esa carga no guardó el detalle de renglones.
+// Si falla la descarga lanza error (no se guarda en caché, así se puede reintentar).
+async function avObtenerIndice(carga) {
+  if (carga.key in AV_IDX) return AV_IDX[carga.key];
+  let idx = await avCacheLeer(carga.key);
+  if (!idx || idx.v !== AV_VERSION) {
+    let rows = Array.isArray(carga.rawRows) && carga.rawRows.length > 0 ? carga.rawRows : null;
+    if (!rows) {
+      const gz = carga.rawGz || await sbDescargarFilasCarga(carga.key);
+      rows = gz ? await descomprimirFilas(gz) : await avDescargarFilasLegado(carga.key);
+    }
+    idx = avConstruirIndice(rows, fechaCorte(carga));
+    if (idx) avCacheGuardar(carga.key, idx);
+  }
+  AV_IDX[carga.key] = idx;
+  return idx;
+}
+
+function avEnAlcance(idx, c, f) {
+  return (!f.centro || idx.cen[c] === f.centro) && (!f.org || idx.org[c] === f.org);
+}
+
+// Califica el tramo base → final. Cada indicador es { t: pedidos en la base, c: cerrados }.
+function avCalcular(base, fin, f) {
+  const siguen = new Set(fin.ped.map((p, i) => p + '|' + fin.ren[i]));
+  const cenFin = new Set(fin.cen);
+  const grupos = {}, omitidos = new Set(), plazos = {};
+
+  for (let i = 0; i < base.ped.length; i++) {
+    const c = base.c[i];
+    if (!avEnAlcance(base, c, f)) continue;
+    if (f.tx && base.tx[base.t[i]] !== f.tx) continue;
+    const cen = base.cen[c];
+    if (!cenFin.has(cen)) { omitidos.add(cen); continue; }
+    const g = grupos[cen] || (grupos[cen] = { org: base.org[c], ind: {} });
+    const ped = base.ped[i];
+    const abierto = siguen.has(ped + '|' + base.ren[i]);
+    const plz = base.plz[base.p[i]];
+    const kPlz = 'P:' + anzNorm(plz);
+    plazos[kPlz] = plazos[kPlz] || plz;
+    const marcar = k => {
+      const m = g.ind[k] || (g.ind[k] = new Map());
+      m.set(ped, abierto || m.get(ped) === true);
+    };
+    marcar('GEN');
+    if (base.a[i]) marcar('ALE');
+    marcar(kPlz);
+  }
+
+  const total = {};
+  const centros = Object.entries(grupos).map(([cen, g]) => {
+    const ind = {};
+    Object.entries(g.ind).forEach(([k, m]) => {
+      let cerr = 0;
+      m.forEach(abierto => { if (!abierto) cerr++; });
+      ind[k] = { t: m.size, c: cerr };
+      if (!total[k]) total[k] = { t: 0, c: 0 };
+      total[k].t += m.size;
+      total[k].c += cerr;
+    });
+    return { cen, org: g.org, ind };
+  });
+  return { centros, total, plazos, omitidos: [...omitidos].sort() };
+}
+
+// Lee el detalle de las dos cargas a comparar. Si falta alguna, "aviso" explica por qué.
+async function avLeerPar(cA, cB) {
+  const par = { idxA: null, idxB: null, aviso: '' };
+  for (const [k, c] of [['idxA', cA], ['idxB', cB]]) {
+    let motivo = 'esa carga se guardó sin el detalle de renglones. Vuelve a cargar su Excel para poder compararla';
+    try {
+      par[k] = await avObtenerIndice(c);
+    } catch (e) {
+      console.warn('No se pudo leer el detalle del corte', c.key, e.message);
+      motivo = `no se pudo descargar el detalle (${e.message}). Presiona ▶ Comparar para reintentar`;
+    }
+    if (!par[k]) {
+      par.aviso = `⚠️ No se pueden comparar los renglones de <strong>${escHtml(c.filename)}</strong> (${avFecha(fechaCorte(c))}): ${escHtml(motivo)}.`;
+      return par;
+    }
+  }
+  return par;
+}
+
+// Renglones reales de ambos cortes: { ped, ren, cen, zap0, sigue }. "sigue" indica si el
+// renglón (pedido + número de renglón) también está en el otro corte, en cualquier centro:
+//   Cerrados = renA sin "sigue" · Nuevos = renB sin "sigue" · Permanecen = renA con "sigue"
+// Todas las salidas (pantalla, Word, HTML, PDF, PNG y correo) usan estas mismas listas.
+function avMarcarRenglones(idxA, idxB) {
+  if (!idxA || !idxB) return { renA: [], renB: [], detalle: false };
+  const llaves = idx => idx.ped.map((p, i) => p + '|' + idx.ren[i]);
+  const kA = llaves(idxA), kB = llaves(idxB);
+  const lista = (idx, ks, otro) => {
+    const vistos = new Set(), out = [];
+    ks.forEach((k, i) => {
+      const unico = k + '|' + idx.c[i];
+      if (vistos.has(unico)) return;
+      vistos.add(unico);
+      out.push({ ped: idx.ped[i], ren: idx.ren[i], cen: idx.cen[idx.c[i]], zap0: idx.z[i] === 1, sigue: otro.has(k) });
+    });
+    return out;
+  };
+  return { renA: lista(idxA, kA, new Set(kB)), renB: lista(idxB, kB, new Set(kA)), detalle: true };
+}
+
+// --- Presentación ---
+function avPct(x) { return x && x.t > 0 ? (x.c / x.t) * 100 : null; }
+function avPctTxt(x) {
+  const p = avPct(x);
+  if (p === null) return '—';
+  // No redondear a 100% si aún queda algo abierto, ni a 0% si ya se cerró algo
+  const v = x.c < x.t ? Math.min(p, 99.9) : p;
+  return (x.c > 0 ? Math.max(v, 0.1) : v).toFixed(1) + '%';
+}
+function avNivel(p) { return p === null ? '' : p >= 60 ? 'alto' : p >= 30 ? 'medio' : 'bajo'; }
+function avFecha(ts) { return new Date(ts).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }); }
+function avFechaCorta(ts) { return new Date(ts).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }); }
+function avDias(tsA, tsB) {
+  const d0 = ts => { const d = new Date(ts); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); };
+  return Math.round((d0(tsB) - d0(tsA)) / 86400000);
+}
+function avDiasTxt(n) { return `${n} ${n === 1 ? 'día' : 'días'}`; }
+// Prioritarios primero y el resto por cantidad de pedidos (mayor a menor)
+function avOrdenPlazos(plazos, total) {
+  const pri = ['P:ENTREGA INMEDIATA', 'P:ENVIO A DOMICILIO'];
+  const peso = k => { const i = pri.indexOf(k); return i === -1 ? pri.length : i; };
+  return Object.keys(plazos).sort((a, b) => peso(a) - peso(b) || (total[b]?.t || 0) - (total[a]?.t || 0) || a.localeCompare(b));
+}
+function avNota(txt) { return `<p class="av-nota">${txt}</p>`; }
+
+// Cambio del último valor de la serie contra el anterior con dato, en puntos porcentuales.
+// Si el último tramo no tiene pedidos que calificar no hay tendencia que mostrar.
+function avCambio(serie) {
+  const actual = avPct(serie[serie.length - 1]);
+  const previos = serie.slice(0, -1).map(avPct).filter(p => p !== null);
+  if (actual === null || previos.length === 0) return null;
+  const d = Math.round((actual - previos[previos.length - 1]) * 10) / 10;
+  return { d, cls: d > 0 ? 'pos' : d < 0 ? 'neg' : 'neu' };
+}
+function avCambioTxt(c) {
+  return c.d > 0 ? `▲ +${c.d.toFixed(1)} pts` : c.d < 0 ? `▼ ${c.d.toFixed(1)} pts` : '= Igual';
+}
+
+// --- Modelo de tabla: lo usan la pantalla y el PDF, así siempre muestran lo mismo ---
+//   filas / cols: [{ n: nombre, sub: texto chico, alerta, total, sel }]
+//   celdas[fila][col]: { x: { t, c }, cambio } · { cambio } (sólo tendencia) · null (sin dato)
+function avTransponer(m) {
+  // TOTAL pasa a ser la primera columna: con muchos centros, al final quedaría fuera de la vista
+  const orden = m.filas.map((_, i) => i).sort((a, b) => (m.filas[b].total ? 1 : 0) - (m.filas[a].total ? 1 : 0) || a - b);
+  return {
+    ...m, esquina: m.esquinaT, esquinaT: m.esquina,
+    filas: m.cols, cols: orden.map(i => m.filas[i]),
+    celdas: m.cols.map((_, c) => orden.map(i => m.celdas[i][c]))
+  };
+}
+
+function avTablaHtml(m) {
+  const nombre = h => (h.alerta ? '🔴 ' : '') + escHtml(h.n);
+  const celda = (d, total) => {
+    const cls = total ? ' av-total-c' : '';
+    const cambio = d && d.cambio ? `<span class="av-cambio comp-delta-${d.cambio.cls}">${avCambioTxt(d.cambio)}</span>` : '';
+    if (d && d.x && d.x.t > 0) {
+      return `<td class="num${cls}"><span class="av-pill av-${avNivel(avPct(d.x))}">${avPctTxt(d.x)}</span><span class="av-det">${fmt(d.x.c)} de ${fmt(d.x.t)}</span>${cambio}</td>`;
+    }
+    return cambio ? `<td class="num${cls}">${cambio}</td>` : `<td class="num av-vacio${cls}">—</td>`;
+  };
+  return `
+    ${m.titulo ? `<h3>${escHtml(m.titulo)}</h3>` : ''}
+    ${m.nota ? avNota(escHtml(m.nota)) : ''}
+    <div class="table-wrap" style="margin-bottom:18px;"><table class="av-table">
+      <thead><tr><th>${escHtml(m.esquina)}</th>${m.cols.map(h =>
+        `<th class="num${h.total ? ' av-total-c' : ''}">${nombre(h)}${h.sub ? `<br><span class="av-th-sub">${escHtml(h.sub)}</span>` : ''}</th>`).join('')}</tr></thead>
+      <tbody>${m.filas.map((h, i) => `<tr class="${h.total ? 'av-total' : h.sel ? 'av-sel' : ''}">
+        <td class="av-cen">${nombre(h)}${h.sub ? `<span class="av-det">${escHtml(h.sub)}</span>` : ''}</td>${
+        m.cols.map((c, j) => celda(m.celdas[i][j], c.total)).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+function avIndicador([k, n]) { return { n, alerta: k === 'ALE' }; }
+
+// Se llama desde runComparacion con el detalle ya leído
+function renderCompAvances(cA, cB, f, par) {
+  const el = document.getElementById('comp-avance-table');
+  AV_STATE = null;
+  avLimpiarTendencia();
+  document.getElementById('comp-avance-controles').style.display = 'none';
+  if (par.aviso) { el.innerHTML = avNota(par.aviso); return; }
+
+  const invertido = compararCortes(cA, cB) > 0;
+  const [cBase, cFin, iBase, iFin] = invertido ? [cB, cA, par.idxB, par.idxA] : [cA, cB, par.idxA, par.idxB];
+  const res = avCalcular(iBase, iFin, f);
+  const fBase = fechaCorte(cBase), fFin = fechaCorte(cFin);
+  AV_STATE = { cBase, cFin, fBase, fFin, dias: avDias(fBase, fFin), f, res, invertido, modelosAvance: [], modelosTend: [], exclusiones: [] };
+  avRenderAvance();
+  return avActualizarTendencia();
+}
+
+// Se llama al comparar y al cambiar "Vista" de la tabla de avances
+function avRenderAvance() {
+  if (!AV_STATE) return;
+  const { res, fBase, fFin, dias, invertido } = AV_STATE;
+  const el = document.getElementById('comp-avance-table');
+  const notas = [];
+  if (invertido) notas.push('ℹ️ La Carga A es más reciente que la B. El avance se calcula del corte más antiguo al más reciente.');
+  if (res.omitidos.length) notas.push(`⚠️ Sin calificar: <strong>${res.omitidos.map(escHtml).join(', ')}</strong>. No aparecen en el corte final, así que no se puede saber si cerraron todo o si ese Excel no los incluía.`);
+
+  AV_STATE.modelosAvance = [];
+  document.getElementById('comp-avance-controles').style.display = res.centros.length ? '' : 'none';
+  if (res.centros.length === 0) {
+    el.innerHTML = notas.map(avNota).join('') + avNota('Sin pedidos que calificar con estas fechas y filtros.');
+    return;
+  }
+
+  const inds = [['GEN', 'General'], ['ALE', 'En alerta'], ...avOrdenPlazos(res.plazos, res.total).map(k => [k, res.plazos[k]])];
+  const centros = res.centros.slice().sort((a, b) =>
+    avPct(b.ind.GEN) - avPct(a.ind.GEN) || b.ind.GEN.t - a.ind.GEN.t || a.cen.localeCompare(b.cen));
+  const celdas = ind => inds.map(([k]) => ind[k] ? { x: ind[k] } : null);
+  let modelo = {
+    esquina: 'Centro', esquinaT: 'Plazo de entrega',
+    cols: inds.map(avIndicador),
+    filas: [...centros.map(r => ({ n: r.cen, sub: r.org })), { n: 'TOTAL', total: true }],
+    celdas: [...centros.map(r => celdas(r.ind)), celdas(res.total)]
+  };
+  if (document.getElementById('comp-avance-vista').value === 'plazos') modelo = avTransponer(modelo);
+  AV_STATE.modelosAvance = [modelo];
+
+  const tile = (titulo, x) => `<div class="comp-kpi-card">
+      <div class="comp-kpi-label">${titulo}</div>
+      <div class="av-kpi">${avPctTxt(x)}</div>
+      <div class="comp-kpi-delta" style="color:var(--text2);">${x ? `${fmt(x.c)} de ${fmt(x.t)} pedidos cerrados` : 'Sin pedidos en este indicador'}</div>
+    </div>`;
+  el.innerHTML = `
+    ${notas.map(avNota).join('')}
+    <div class="comp-kpi-grid">
+      ${tile('Calificación general', res.total.GEN)}
+      ${tile('Calificación de pedidos en alerta', res.total.ALE)}
+      <div class="comp-kpi-card">
+        <div class="comp-kpi-label">Cortes calificados</div>
+        <div class="av-kpi">${avDiasTxt(dias)}</div>
+        <div class="comp-kpi-delta" style="color:var(--text2);">${avFecha(fBase)} → ${avFecha(fFin)}</div>
+      </div>
+    </div>
+    <div class="av-leyenda">
+      <span><span class="av-pill av-alto">60–100%</span> Avance alto</span>
+      <span><span class="av-pill av-medio">30–59.9%</span> Avance medio</span>
+      <span><span class="av-pill av-bajo">0–29.9%</span> Avance bajo</span>
+      <span>— Sin pedidos en el corte base</span>
+    </div>
+    ${avTablaHtml(modelo)}
+    ${avNota('Calificación = pedidos cerrados ÷ pedidos del corte base. Un pedido con varios plazos se cuenta en cada uno, por eso la suma de los plazos puede ser mayor que General. Los pedidos nuevos no afectan la calificación. La fecha de cada corte se toma del nombre del archivo; si no trae una fecha válida, se usa el día en que se subió.')}`;
+}
+
+function avLimpiarTendencia() {
+  if (compCharts.compChartAvance) { compCharts.compChartAvance.destroy(); delete compCharts.compChartAvance; }
+  document.getElementById('comp-avance-chart-box').style.display = 'none';
+  document.getElementById('comp-tendencia-msg').innerHTML = '';
+  document.getElementById('comp-tendencia-tablas').innerHTML = '';
+  if (AV_STATE) { AV_STATE.tramos = null; AV_STATE.modelosTend = []; }
+}
+
+// Cortes de la tendencia, del más antiguo al más reciente según su fecha de corte. Si el mismo
+// archivo se subió varias veces se usa la última (las cargas elegidas como A y B siempre se respetan).
+function avCortes(cBase, cFin, todo) {
+  const elegidas = new Set([cBase.key, cFin.key]);
+  const lista = lsGetAllCargas()
+    .filter(c => todo || (compararCortes(c, cBase) >= 0 && compararCortes(c, cFin) <= 0))
+    .sort(compararCortes);
+  const porCorte = {};
+  lista.forEach(c => {
+    const k = c.filename + '|' + fechaCorte(c).toDateString();
+    (porCorte[k] = porCorte[k] || []).push(c);
+  });
+  return Object.values(porCorte).flatMap(g => {
+    const sel = g.filter(c => elegidas.has(c.key));
+    return sel.length ? sel : [g[g.length - 1]];
+  }).sort(compararCortes);
+}
+
+// Se llama al comparar y al cambiar "Cortes a mostrar"
+async function avActualizarTendencia() {
+  if (!AV_STATE) return;
+  const token = ++AV_TOKEN;
+  const { cBase, cFin, f } = AV_STATE;
+  const msg = document.getElementById('comp-tendencia-msg');
+  const todo = document.getElementById('comp-tendencia-rango').value === 'todo';
+  avLimpiarTendencia();
+
+  const cortes = avCortes(cBase, cFin, todo);
+  const leidos = [], sinDetalle = [], fallidos = [];
+  for (let i = 0; i < cortes.length; i++) {
+    msg.innerHTML = avNota(`⏳ Leyendo corte ${i + 1} de ${cortes.length} (${avFecha(fechaCorte(cortes[i]))})…`);
+    await new Promise(r => setTimeout(r, 0)); // deja pintar el avance
+    try {
+      const idx = await avObtenerIndice(cortes[i]);
+      if (!idx) sinDetalle.push(cortes[i]);
+      else leidos.push({ carga: cortes[i], idx });
+    } catch (e) {
+      console.warn('No se pudo leer el detalle del corte', cortes[i].key, e.message);
+      fallidos.push(cortes[i]);
+    }
+    if (token !== AV_TOKEN) return;
+  }
+
+  // Un Excel parcial (una org. o un centro) entre dos cortes completos rompería la
+  // comparación. Sólo entran los cortes con al menos la mitad de los centros que
+  // comparten A y B dentro del filtro (A y B siempre los tienen todos).
+  const iBase = AV_IDX[cBase.key], cenFin = new Set(AV_IDX[cFin.key].cen);
+  const alcance = iBase.cen.filter((cen, c) => avEnAlcance(iBase, c, f) && cenFin.has(cen));
+  const cubiertos = x => {
+    const tiene = new Set(x.idx.cen);
+    return alcance.filter(c => tiene.has(c)).length;
+  };
+  const cubre = x => alcance.length > 0 && cubiertos(x) >= alcance.length / 2;
+
+  // Un solo corte por fecha: si hay varios se usa el de A o B; si no, el de más centros o el último subido
+  const elegidas = new Set([cBase.key, cFin.key]);
+  const porDia = {}, usables = [], repetidos = [];
+  leidos.filter(cubre).forEach(x => {
+    const k = fechaCorte(x.carga).toDateString();
+    (porDia[k] = porDia[k] || []).push(x);
+  });
+  Object.values(porDia).forEach(g => {
+    let usar = g.filter(x => elegidas.has(x.carga.key));
+    if (!usar.length) usar = [g.reduce((m, x) => cubiertos(x) >= cubiertos(m) ? x : m)];
+    usables.push(...usar);
+    repetidos.push(...g.filter(x => !usar.includes(x)).map(x => x.carga));
+  });
+  usables.sort((x, z) => compararCortes(x.carga, z.carga));
+  const parciales = alcance.length ? leidos.filter(x => !cubre(x)).map(x => x.carga) : [];
+
+  const tramos = [];
+  for (let i = 1; i < usables.length; i++) {
+    const a = usables[i - 1], b = usables[i];
+    const fA = fechaCorte(a.carga), fB = fechaCorte(b.carga);
+    tramos.push({ keyA: a.carga.key, keyB: b.carga.key, fA, fB, dias: avDias(fA, fB), res: avCalcular(a.idx, b.idx, f) });
+  }
+
+  const nombres = l => l.map(c => `${c.filename} (${avFecha(fechaCorte(c))})`).join(', ');
+  const exclusiones = [];
+  if (fallidos.length) exclusiones.push(`⚠️ No se pudieron descargar y no están en la tendencia: ${nombres(fallidos)}. Presiona ▶ Comparar para reintentar.`);
+  if (sinDetalle.length) exclusiones.push(`⚠️ Se guardaron sin detalle de renglones y no están en la tendencia: ${nombres(sinDetalle)}.`);
+  if (parciales.length) exclusiones.push(`ℹ️ No están en la tendencia porque traen menos de la mitad de los centros comparados: ${nombres(parciales)}.`);
+  if (repetidos.length) exclusiones.push(`ℹ️ No se usaron porque hay otra carga con la misma fecha de corte: ${nombres(repetidos)}.`);
+  const notas = [];
+  if (tramos.length === 0) notas.push('Se necesitan al menos 2 cortes con detalle para ver la tendencia.');
+  if (tramos.length === 1) notas.push(todo
+    ? 'Sólo hay un tramo entre cortes. La tendencia aparece a partir del tercer corte.'
+    : 'No hay más cortes entre las fechas A y B. Elige fechas más separadas o cambia a "Todo el historial" para ver la tendencia.');
+  if (new Set(tramos.map(x => x.dias)).size > 1) notas.push('ℹ️ Los tramos no duran lo mismo: uno más largo da más tiempo para cerrar pedidos. Los días de cada tramo están debajo de sus fechas en la gráfica.');
+  if (new Set(tramos.map(x => x.res.centros.length)).size > 1) notas.push('ℹ️ No todos los tramos comparan los mismos centros. Sólo se califican los que están en ambos cortes; la vista 2 muestra cuántos son en cada tramo.');
+  msg.innerHTML = [...exclusiones, ...notas].map(t => avNota(escHtml(t))).join('');
+
+  AV_STATE.exclusiones = exclusiones;
+  AV_STATE.tramos = tramos;
+  if (tramos.length === 0) return;
+
+  // Indicadores disponibles (se conserva el elegido si sigue existiendo)
+  const plazos = {}, peso = {};
+  [...tramos, AV_STATE].forEach(x => {
+    Object.entries(x.res.plazos).forEach(([k, v]) => {
+      plazos[k] = plazos[k] || v;
+      peso[k] = { t: (peso[k]?.t || 0) + (x.res.total[k]?.t || 0) };
+    });
+  });
+  AV_STATE.indicadores = [['GEN', 'General'], ['ALE', 'En alerta'], ...avOrdenPlazos(plazos, peso).map(k => [k, plazos[k]])];
+  const sel = document.getElementById('comp-tendencia-indicador');
+  const previo = sel.value;
+  sel.innerHTML = '';
+  AV_STATE.indicadores.forEach(([k, n]) => sel.appendChild(new Option(n, k)));
+  sel.value = AV_STATE.indicadores.some(([k]) => k === previo) ? previo : 'GEN';
+  const selTramo = document.getElementById('comp-tendencia-tramo');
+  selTramo.innerHTML = '';
+  // Abre con las fechas elegidas en A y B. Si entre ellas hay más cortes ningún tramo
+  // coincide con la selección, así que se agrega como periodo completo.
+  const iguales = tramos.findIndex(x => avEsSeleccion(x));
+  const opcion = (x, v) => selTramo.appendChild(new Option(
+    `${v === 'ab' || avEsSeleccion(x) ? 'Selección A → B: ' : ''}${avFecha(x.fA)} → ${avFecha(x.fB)} (${avDiasTxt(x.dias)})`, v));
+  if (iguales === -1) opcion({ fA: AV_STATE.fBase, fB: AV_STATE.fFin, dias: AV_STATE.dias }, 'ab');
+  tramos.forEach((x, i) => opcion(x, String(i)));
+  selTramo.value = iguales === -1 ? 'ab' : String(iguales);
+  avRenderTendencia();
+}
+
+function avEsSeleccion(x) {
+  return x.keyA === AV_STATE.cBase.key && x.keyB === AV_STATE.cFin.key;
+}
+
+// Vistas 1 y 3: califica por centro y plazo la selección A → B ("ab") o un tramo entre dos
+// cortes seguidos. En los tramos, debajo de cada calificación va el cambio contra el tramo
+// anterior con dato. El periodo completo no lo lleva: no hay otro igual con qué compararlo.
+function avModeloTramo(valor) {
+  const { tramos, indicadores, fBase, fFin, dias, res } = AV_STATE;
+  const n = valor === 'ab' ? -1 : Number(valor);
+  const hasta = n === -1 ? [{ fA: fBase, fB: fFin, dias, res }] : tramos.slice(0, n + 1);
+  const actual = hasta[hasta.length - 1];
+  const esSeleccion = n === -1 || avEsSeleccion(actual);
+  const seleccion = `${avFecha(fBase)} → ${avFecha(fFin)} (${avDiasTxt(dias)})`;
+  const nota = n === -1
+    ? 'Es el periodo completo entre las cargas A y B. Para ver si cada centro mejora (+) o baja (-) entre cortes, elige un tramo.'
+    : (n > 0
+      ? 'Debajo de cada calificación: mejora (+) o baja (-), en puntos, contra el tramo anterior en el que ese centro tuvo pedidos de ese plazo.'
+      : 'Es el primer tramo: todavía no hay uno anterior para mostrar si mejora o baja.')
+      + (esSeleccion ? '' : ` Tu selección A → B es ${seleccion}.`);
+  const mapas = hasta.map(x => new Map(x.res.centros.map(c => [c.cen, c.ind])));
+  const celda = serie => {
+    const x = serie[serie.length - 1];
+    return x ? { x, cambio: avCambio(serie) } : null;
+  };
+  const centros = actual.res.centros.slice().sort((a, b) => a.cen.localeCompare(b.cen));
+  return {
+    titulo: `Calificación por centro y plazo de entrega · ${esSeleccion ? 'Selección A → B' : 'Tramo entre cortes'}: ${avFecha(actual.fA)} → ${avFecha(actual.fB)} (${avDiasTxt(actual.dias)})`,
+    nota,
+    esquina: 'Centro', esquinaT: 'Plazo de entrega',
+    cols: indicadores.map(avIndicador),
+    filas: [...centros.map(c => ({ n: c.cen, sub: c.org })), { n: 'TOTAL', total: true }],
+    celdas: [
+      ...centros.map(c => indicadores.map(([k]) => celda(mapas.map(m => (m.get(c.cen) || {})[k])))),
+      indicadores.map(([k]) => celda(hasta.map(x => x.res.total[k])))
+    ]
+  };
+}
+
+// Vista 2: una columna por tramo entre cortes. Primero por indicador y después por centro.
+function avModelosCortes(ind) {
+  const { tramos, indicadores } = AV_STATE;
+  const cols = [
+    ...tramos.map(x => ({ n: `${avFechaCorta(x.fA)} → ${avFechaCorta(x.fB)}`, sub: `${x.dias} d · ${x.res.centros.length} centros` })),
+    { n: 'Último vs anterior' }
+  ];
+  const fila = serie => {
+    const cambio = avCambio(serie);
+    return [...serie.map(x => x ? { x } : null), cambio ? { cambio } : null];
+  };
+  const mapas = tramos.map(x => new Map(x.res.centros.map(c => [c.cen, c.ind[ind]])));
+  const centros = [...new Set(mapas.flatMap(m => [...m.keys()]))].filter(c => mapas.some(m => m.get(c))).sort();
+  const nombre = (indicadores.find(x => x[0] === ind) || [])[1] || ind;
+  return [
+    {
+      titulo: 'Calificación por corte: general, alertas y plazos', esquina: 'Indicador', cols,
+      filas: indicadores.map(x => ({ ...avIndicador(x), sel: x[0] === ind })),
+      celdas: indicadores.map(([k]) => fila(tramos.map(x => x.res.total[k])))
+    },
+    {
+      titulo: `Calificación por corte y centro: ${nombre}`, esquina: 'Centro', cols,
+      filas: [...centros.map(c => ({ n: c })), { n: 'TOTAL', total: true }],
+      celdas: [...centros.map(c => fila(mapas.map(m => m.get(c)))), fila(tramos.map(x => x.res.total[ind]))]
+    }
+  ];
+}
+
+// Se llama al terminar de leer los cortes y al cambiar vista, tramo o indicador
+function avRenderTendencia() {
+  if (!AV_STATE || !AV_STATE.tramos || AV_STATE.tramos.length === 0) return;
+  const { tramos, indicadores } = AV_STATE;
+  const ind = document.getElementById('comp-tendencia-indicador').value;
+  const vista = document.getElementById('comp-tendencia-vista').value;
+  document.getElementById('comp-tendencia-tramo-box').style.display = vista === 'cortes' ? 'none' : '';
+
+  if (vista === 'cortes') {
+    AV_STATE.modelosTend = avModelosCortes(ind);
+  } else {
+    const modelo = avModeloTramo(document.getElementById('comp-tendencia-tramo').value);
+    AV_STATE.modelosTend = [vista === 'plazos' ? avTransponer(modelo) : modelo];
+  }
+  document.getElementById('comp-tendencia-tablas').innerHTML = AV_STATE.modelosTend.map(avTablaHtml).join('');
+
+  // Gráfica: General y En alerta siempre; si se elige un plazo se agrega como tercera línea
+  const nombre = k => (indicadores.find(x => x[0] === k) || [])[1] || k;
+  const series = [['GEN', '#0284c7', 'circle'], ['ALE', '#e05c00', 'rectRot']];
+  if (ind !== 'GEN' && ind !== 'ALE') series.push([ind, '#7c3aed', 'triangle']);
+  if (compCharts.compChartAvance) compCharts.compChartAvance.destroy();
+  document.getElementById('comp-avance-chart-box').style.display = 'block';
+  compCharts.compChartAvance = new Chart(document.getElementById('compChartAvance'), {
+    type: 'line',
+    data: {
+      labels: tramos.map(x => [`${avFechaCorta(x.fA)} → ${avFechaCorta(x.fB)}`, `${x.dias} d`]),
+      datasets: series.map(([k, color, pointStyle]) => ({
+        label: nombre(k), data: tramos.map(x => avPct(x.res.total[k])), detalle: tramos.map(x => x.res.total[k]),
+        borderColor: color, backgroundColor: color, borderWidth: 2, pointStyle, pointRadius: 5, pointHoverRadius: 7, tension: 0
+      }))
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#4a5568', usePointStyle: true } },
+        tooltip: { callbacks: { label: c => {
+          const x = c.dataset.detalle[c.dataIndex];
+          return ` ${c.dataset.label}: ${avPctTxt(x)} (${fmt(x.c)} de ${fmt(x.t)} pedidos)`;
+        } } }
+      },
+      scales: {
+        x: { ticks: { color: '#4a5568' }, grid: { display: false }, offset: true },
+        y: { min: 0, max: 100, ticks: { color: '#4a5568', stepSize: 20, callback: v => v + '%' }, grid: { color: '#e2e8f0' } }
+      }
+    }
+  });
+}
+
+// ============================================================
+//  PDF DE LAS TABLAS DE AVANCE Y TENDENCIA
+//  Texto real (no imagen), hoja carta. Dibuja la tabla en vertical y en horizontal
+//  y se queda con la que ocupa menos hojas. Si hay más columnas de las que caben a
+//  lo ancho, las parte en bloques y repite la primera columna en cada bloque.
+// ============================================================
+async function avCargarJsPDF() {
+  if (window.jspdf) return;
+  await new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    s.onload = ok;
+    s.onerror = () => { s.remove(); no(new Error('no se pudo cargar la librería de PDF, revisa tu conexión')); };
+    document.head.appendChild(s);
+  });
+}
+
+// La letra estándar del PDF no tiene flechas, rayas largas ni emojis
+function avPdfTxt(s) {
+  return String(s ?? '').replace(/→/g, 'a').replace(/[–—]/g, '-').replace(/[^\x20-\xFF]/g, '').replace(/ {2,}/g, ' ').trim();
+}
+
+function avDibujarPdf(jsPDF, orientacion, modelos, enc) {
+  const M = 8;
+  const doc = new jsPDF({ orientation: orientacion, unit: 'mm', format: 'letter', compress: true });
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+  const util = W - 2 * M, fondo = H - M - 3;
+  const TINTA = [30, 33, 48], GRIS = [74, 85, 104], MARINO = [31, 56, 100];
+  const NIVEL = {
+    alto: { f: [220, 252, 231], t: [22, 101, 52] }, medio: { f: [254, 243, 199], t: [146, 64, 14] }, bajo: { f: [254, 226, 226], t: [153, 27, 27] }
+  };
+  const CAMBIO = { pos: [22, 101, 52], neg: [153, 27, 27], neu: GRIS };
+  const letra = (pt, negrita, color) => {
+    doc.setFont('helvetica', negrita ? 'bold' : 'normal');
+    doc.setFontSize(pt);
+    if (color) doc.setTextColor(...color);
+  };
+  const ancho = (t, pt, negrita) => { letra(pt, negrita); return doc.getTextWidth(t); };
+  const partir = (t, pt, negrita, w) => { letra(pt, negrita); return doc.splitTextToSize(t, w); };
+  const centrado = (t, x, y) => doc.text(t, x, y, { align: 'center', baseline: 'middle' });
+  const caja = (x, y, w, h, relleno) => {
+    doc.setDrawColor(200, 208, 220); doc.setLineWidth(0.1); doc.setFillColor(...relleno);
+    doc.rect(x, y, w, h, 'FD');
+  };
+  const cambioTxt = c => c.d > 0 ? `+${c.d.toFixed(1)}` : c.d < 0 ? c.d.toFixed(1) : 'Igual';
+  let y = M, bloques = 0;
+
+  // Encabezado del documento
+  letra(11, true, MARINO); doc.text(avPdfTxt(enc.titulo), M, y + 3.5); y += 6.5;
+  enc.lineas.forEach(l => partir(avPdfTxt(l), 6.5, false, util).forEach(t => {
+    letra(6.5, false, GRIS); doc.text(t, M, y + 1.5); y += 2.9;
+  }));
+  let lx = M;
+  [['alto', '60 a 100% Avance alto'], ['medio', '30 a 59.9% Avance medio'], ['bajo', '0 a 29.9% Avance bajo']].forEach(([n, t]) => {
+    caja(lx, y, 3, 2.4, NIVEL[n].f);
+    letra(6, false, GRIS); doc.text(t, lx + 4, y + 1.9);
+    lx += 4 + doc.getTextWidth(t) + 5;
+  });
+  y += 5;
+
+  modelos.forEach(m => {
+    const cols = m.cols.map(h => ({ n: avPdfTxt(h.n), sub: avPdfTxt(h.sub) }));
+    const filas = m.filas.map(h => ({ n: avPdfTxt(h.n), sub: avPdfTxt(h.sub) }));
+    const todas = m.celdas.flat().filter(Boolean);
+    const conCambio = todas.some(d => d.x && d.cambio);
+    const altoFila = conCambio ? 6.3 : 4.5;
+
+    // Ancho de cada columna según su contenido más largo, para no encimar ni cortar texto
+    const wCol = cols.map((h, j) => Math.max(8.5,
+      ...h.n.split(' ').map(p => ancho(p, 5, true)), h.sub ? ancho(h.sub, 4.5, false) / (h.sub.length > 9 ? 2 : 1) : 0,
+      ...m.celdas.map(r => r[j]).filter(Boolean).map(d => Math.max(
+        d.x ? ancho(avPctTxt(d.x), 6, true) : 0,
+        d.x ? ancho(`${fmt(d.x.c)}/${fmt(d.x.t)}`, 5, false) : 0,
+        d.cambio ? ancho(cambioTxt(d.cambio), 5, true) : 0))) + 1.4);
+    const nomFila = h => h.sub ? `${h.n} ${h.sub}` : h.n;
+    const w0 = Math.min(32, Math.max(ancho(avPdfTxt(m.esquina), 5.5, true), ...filas.map(h => ancho(nomFila(h), 5.5, true))) + 2.4);
+
+    // Repartir columnas en bloques que quepan a lo ancho
+    const grupos = [[]];
+    let usado = 0;
+    wCol.forEach((w, j) => {
+      if (usado + w > util - w0 && grupos[grupos.length - 1].length) { grupos.push([]); usado = 0; }
+      grupos[grupos.length - 1].push(j);
+      usado += w;
+    });
+    // Aprovechar el espacio sobrante, con la misma escala en todos los bloques
+    const escala = Math.min(1.35, ...grupos.map(g => (util - w0) / g.reduce((a, j) => a + wCol[j], 0)));
+
+    const tit = m.titulo ? partir(avPdfTxt(m.titulo), 7.5, true, util) : [];
+    const nota = m.nota ? partir(avPdfTxt(m.nota), 6, false, util) : [];
+    const altoTit = tit.length * 3.4 + nota.length * 2.7 + (tit.length || nota.length ? 1 : 0);
+
+    grupos.forEach((g, gi) => {
+      bloques++;
+      const wG = g.map(j => wCol[j] * escala);
+      const encab = g.map((j, i) => ({
+        n: partir(cols[j].n, 5, true, wG[i] - 1), sub: cols[j].sub ? partir(cols[j].sub, 4.5, false, wG[i] - 1) : []
+      }));
+      const altoEnc = Math.max(...encab.map(e => e.n.length * 2 + e.sub.length * 1.8)) + 1.4;
+      const previo = gi === 0 ? altoTit : 0;
+      const altoBloque = previo + altoEnc + filas.length * altoFila;
+      // Pasar de hoja si el bloque cabe completo en una nueva; si es más largo que una hoja, al menos 4 filas juntas
+      const minimo = altoBloque <= fondo - M ? altoBloque : previo + altoEnc + 4 * altoFila;
+      if (y + minimo > fondo) { doc.addPage(); y = M; }
+      if (gi === 0 && altoTit) {
+        tit.forEach(t => { letra(7.5, true, MARINO); doc.text(t, M, y + 2.4); y += 3.4; });
+        nota.forEach(t => { letra(6, false, GRIS); doc.text(t, M, y + 1.9); y += 2.7; });
+        y += 1;
+      }
+
+      const pintarEnc = () => {
+        caja(M, y, w0, altoEnc, MARINO);
+        letra(5.5, true, [255, 255, 255]);
+        doc.text(avPdfTxt(m.esquina), M + 1.2, y + altoEnc / 2, { baseline: 'middle' });
+        let x = M + w0;
+        encab.forEach((e, i) => {
+          caja(x, y, wG[i], altoEnc, MARINO);
+          let ty = y + (altoEnc - e.n.length * 2 - e.sub.length * 1.8) / 2 + 1;
+          e.n.forEach(t => { letra(5, true, [255, 255, 255]); centrado(t, x + wG[i] / 2, ty); ty += 2; });
+          e.sub.forEach(t => { letra(4.5, false, [214, 228, 245]); centrado(t, x + wG[i] / 2, ty); ty += 1.8; });
+          x += wG[i];
+        });
+        y += altoEnc;
+      };
+      pintarEnc();
+
+      filas.forEach((h, i) => {
+        if (y + altoFila > fondo) { doc.addPage(); y = M; pintarEnc(); }
+        const esTotal = m.filas[i].total;
+        caja(M, y, w0, altoFila, esTotal ? [214, 234, 248] : [247, 249, 252]);
+        letra(5.5, true, MARINO);
+        const lineas = doc.splitTextToSize(h.n, w0 - 1.6).slice(0, 2);
+        lineas.forEach((t, k) => {
+          letra(5.5, true, MARINO);
+          doc.text(t, M + 1.2, y + altoFila / 2 + (k - (lineas.length - 1) / 2) * 2, { baseline: 'middle' });
+        });
+        if (h.sub && lineas.length === 1) {
+          const wn = doc.getTextWidth(h.n + ' ');
+          letra(5, false, GRIS);
+          doc.text(h.sub, M + 1.2 + wn, y + altoFila / 2, { baseline: 'middle' });
+        }
+        let x = M + w0;
+        g.forEach((j, k) => {
+          const d = m.celdas[i][j], cx = x + wG[k] / 2;
+          const niv = d && d.x && d.x.t > 0 ? NIVEL[avNivel(avPct(d.x))] : null;
+          caja(x, y, wG[k], altoFila, niv ? niv.f : esTotal || m.cols[j].total ? [238, 243, 250] : [255, 255, 255]);
+          const textos = [];
+          if (niv) {
+            textos.push([avPctTxt(d.x), 6, true, niv.t], [`${fmt(d.x.c)}/${fmt(d.x.t)}`, 5, false, TINTA]);
+          }
+          if (d && d.cambio) textos.push([cambioTxt(d.cambio), 5, true, CAMBIO[d.cambio.cls]]);
+          if (!textos.length) textos.push(['-', 5, false, GRIS]);
+          textos.forEach(([t, pt, neg, color], n) => {
+            letra(pt, neg, color);
+            centrado(t, cx, y + altoFila / 2 + (n - (textos.length - 1) / 2) * 1.95);
+          });
+          x += wG[k];
+        });
+        y += altoFila;
+      });
+      y += 3;
+    });
+    y += 1;
+  });
+
+  const hojas = doc.getNumberOfPages();
+  for (let i = 1; i <= hojas; i++) {
+    doc.setPage(i);
+    letra(5.5, false, GRIS);
+    doc.text('Dashboard Picking Pendiente GK', M, H - 5);
+    doc.text(`Hoja ${i} de ${hojas}`, W - M, H - 5, { align: 'right' });
+  }
+  return { doc, hojas, bloques, orientacion };
+}
+
+// Menos hojas; si empatan, menos bloques de columnas; si empatan, vertical
+function avMejorPdf(jsPDF, modelos, enc) {
+  const v = avDibujarPdf(jsPDF, 'portrait', modelos, enc);
+  const h = avDibujarPdf(jsPDF, 'landscape', modelos, enc);
+  return h.hojas < v.hojas || (h.hojas === v.hojas && h.bloques < v.bloques) ? h : v;
+}
+
+function avEncabezadoPdf(cual) {
+  const { fBase, fFin, dias, f, res, exclusiones } = AV_STATE;
+  const filtros = `Org. Ventas: ${f.org || 'Todas'} · Centro: ${f.centro || 'Todos'} · Transacción: ${f.tx || 'Ambas'}`;
+  const resumen = 'Cada celda: calificación y pedidos cerrados / pedidos del corte base.';
+  if (cual === 'avance') {
+    const linea = (n, x) => x ? `${n}: ${avPctTxt(x)} (${fmt(x.c)} de ${fmt(x.t)} pedidos)` : `${n}: sin pedidos`;
+    return {
+      titulo: 'Avances con calificación por centro',
+      lineas: [
+        `Cortes: ${avFecha(fBase)} → ${avFecha(fFin)} (${avDiasTxt(dias)}) · ${filtros}`,
+        `${linea('General', res.total.GEN)} · ${linea('En alerta', res.total.ALE)} · ${resumen}`,
+        ...(res.omitidos.length ? [`Sin calificar (no aparecen en el corte final): ${res.omitidos.join(', ')}`] : [])
+      ]
+    };
+  }
+  const t = AV_STATE.tramos;
+  return {
+    titulo: 'Tendencia de avance por cortes',
+    lineas: [`Selección A → B: ${avFecha(fBase)} → ${avFecha(fFin)} (${avDiasTxt(dias)}) · Cortes en la tendencia: ${avFecha(t[0].fA)} → ${avFecha(t[t.length - 1].fB)} (${t.length} ${t.length === 1 ? 'tramo' : 'tramos'}) · ${filtros}`, resumen, ...exclusiones]
+  };
+}
+
+async function avDescargarPdf(cual, btn) {
+  const modelos = AV_STATE ? (cual === 'avance' ? AV_STATE.modelosAvance : AV_STATE.modelosTend) : [];
+  if (!modelos.length) { showToast('⚠️ Todavía no hay una tabla para descargar'); return; }
+  // Se toman antes de esperar la librería, por si cambian las fechas mientras carga
+  const enc = avEncabezadoPdf(cual);
+  const { f, fBase, fFin } = AV_STATE;
+  const dia = d => { return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`; };
+  const alcance = (f.centro || f.org || 'GK').replace(/[^A-Za-z0-9_-]/g, '');
+  const nombre = `${cual === 'avance' ? 'Avance' : 'Tendencia'}_${alcance}_${dia(fBase)}_${dia(fFin)}.pdf`;
+  const texto = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '⏳ Generando PDF…';
+  try {
+    await avCargarJsPDF();
+    await new Promise(r => setTimeout(r, 30)); // deja pintar el botón
+    const pdf = avMejorPdf(window.jspdf.jsPDF, modelos, enc);
+    pdf.doc.save(nombre);
+    showToast(`✅ PDF ${pdf.orientacion === 'portrait' ? 'vertical' : 'horizontal'} de ${pdf.hojas} ${pdf.hojas === 1 ? 'hoja' : 'hojas'}`);
+  } catch (e) {
+    console.warn('Error al generar el PDF:', e);
+    showToast('⚠️ No se pudo generar el PDF: ' + e.message);
+  }
+  btn.disabled = false;
+  btn.textContent = texto;
+}
+
 // ===== CORREO — CUERPO PARA GERENTES =====
 function renderEmailBody() {
   const el = document.getElementById('email-preview');
@@ -4788,24 +5707,24 @@ function renderEmailBody() {
   // Listas de comparación filtradas por centro / organización única, para que
   // los totales de la tabla final (y los de la tabla por centro) sólo cuenten
   // la organización seleccionada.
+  // Igual que el resto del correo, no se cuentan los documentos tipo ZAP0.
   const filtrarListaComp = (list, orgData) => (list || []).filter(x =>
+    !x.zap0 &&
     (!centroFiltroActivo || x.cen === centroFiltroActivo) &&
     (!orgUnica || (orgData || {})[x.cen] === orgUnica));
-  const compListA = cs && cs.cA ? filtrarListaComp(cs.cA.pedidoCodigoList, cs.cA.orgData) : [];
-  const compListB = cs && cs.cB ? filtrarListaComp(cs.cB.pedidoCodigoList, cs.cB.orgData) : [];
+  const compListA = cs && cs.cA ? filtrarListaComp(cs.renA, cs.cA.orgData) : [];
+  const compListB = cs && cs.cB ? filtrarListaComp(cs.renB, cs.cB.orgData) : [];
 
   if (cs) {
     const { cA, cB } = cs;
-    compDateA = new Date(cA.ts).toLocaleDateString('es-MX', { dateStyle: 'medium' });
-    compDateB = new Date(cB.ts).toLocaleDateString('es-MX', { dateStyle: 'medium' });
+    compDateA = fechaCorte(cA).toLocaleDateString('es-MX', { dateStyle: 'medium' });
+    compDateB = fechaCorte(cB).toLocaleDateString('es-MX', { dateStyle: 'medium' });
 
     const listA = compListA;
     const listB = compListB;
     if (listA.length > 0 && listB.length > 0) {
-      const setA = new Set(listA.map(x => `${x.ped}||${x.cod}||${x.cen}`));
-      const setB = new Set(listB.map(x => `${x.ped}||${x.cod}||${x.cen}`));
-      const cerrados = listA.filter(x => !setB.has(`${x.ped}||${x.cod}||${x.cen}`)).length;
-      const nuevos = listB.filter(x => !setA.has(`${x.ped}||${x.cod}||${x.cen}`)).length;
+      const cerrados = listA.filter(x => !x.sigue).length;
+      const nuevos = listB.filter(x => !x.sigue).length;
       const pctAv = listA.length > 0 ? ((cerrados / listA.length) * 100).toFixed(1) : '0.0';
       const pctNu = listB.length > 0 ? ((nuevos / listB.length) * 100).toFixed(1) : '0.0';
 
@@ -4876,13 +5795,10 @@ function renderEmailBody() {
     const listA = compListA;
     const listB = compListB;
     if (listA.length > 0 || listB.length > 0) {
-      const keyFn = x => x.ped + '||' + x.cod + '||' + x.cen;
-      const setA = new Set(listA.map(keyFn));
-      const setB = new Set(listB.map(keyFn));
-      listA.filter(x => !setB.has(keyFn(x))).forEach(x => {
+      listA.filter(x => !x.sigue).forEach(x => {
         cerradosByC[x.cen] = (cerradosByC[x.cen] || 0) + 1;
       });
-      listB.filter(x => !setA.has(keyFn(x))).forEach(x => {
+      listB.filter(x => !x.sigue).forEach(x => {
         nuevosByC[x.cen] = (nuevosByC[x.cen] || 0) + 1;
       });
       hayComparacion = (listA.length > 0 || listB.length > 0);
@@ -5318,7 +6234,7 @@ ${tablaSinFact(sinFactEnt0, `🚫 Sin cantidad entregada y sin ${e0} — revisar
   if (sinCobBlock) introLista.push('los renglones SOBREPEDIDO sin Solicitud de Pedido');
   if (mr12Block) introLista.push('los pedidos con MR12');
   if (sinFactBlock) introLista.push(`los pedidos sin ${etiquetaDocs(pedsSinFact)} (con entrega y sin entrega para revisar cancelación)`);
-  if (resumenAvanceHTML) introLista.push('la tabla de avances de pedidos concluidos y nuevos de comparación vs la última carga vs la penúltima');
+  if (resumenAvanceHTML) introLista.push('la tabla de avances de renglones concluidos y nuevos de comparación vs la última carga vs la penúltima');
   const introPartes = introLista.length > 1
     ? introLista.slice(0, -1).join(', ') + ', así como ' + introLista[introLista.length - 1]
     : introLista[0];
@@ -5367,7 +6283,7 @@ ${sinCobBlock}
 
 ${mr12Block}
 
-${resumenAvanceHTML ? `<p><strong>Avance de pedidos concluidos y nuevos — comparación vs última carga vs penúltima:</strong></p>\n${resumenAvanceHTML}` : ''}
+${resumenAvanceHTML ? `<p><strong>Avance de renglones concluidos y nuevos — comparación vs última carga vs penúltima:</strong></p>\n${resumenAvanceHTML}` : ''}
 
 <p>Cada área debe trabajar en los procesos establecidos y cumplir con su parte, ya que el incumplimiento de procesos es causa raíz del problema. Se solicita atención inmediata a los renglones críticos de entrega inmediata y domicilio.</p>
 
@@ -6216,7 +7132,7 @@ function buildInformeCentroWord(centro, rows, cs, dateStr, ts) {
   let haComp = false, fechaA = '', fechaB = '';
   let pedA = 0, renA = 0, cosA = 0, kuA = 0, vtA = 0;
   let plazoSnapA = {}; // { plazo: nPedidosUnicos }
-  let rengCerrados = 0, rengNuevos = 0, permanecen = 0;
+  let rengA = 0, rengB = 0, rengCerrados = 0, rengNuevos = 0, permanecen = 0;
   let pctAvance = '0.0', pctNuevos = '0.0';
 
   if (cs && cs.cA && cs.cB) {
@@ -6224,26 +7140,25 @@ function buildInformeCentroWord(centro, rows, cs, dateStr, ts) {
     const dB = cs.cB.centroData?.[centro];
     if (dA && dB) {
       haComp = true;
-      fechaA = new Date(cs.cA.ts).toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'2-digit' }).replace(',','').replace(/ /g,'/');
-      fechaB = new Date(cs.cB.ts).toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'2-digit' }).replace(',','').replace(/ /g,'/');
+      fechaA = fechaCorte(cs.cA).toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'2-digit' }).replace(',','').replace(/ /g,'/');
+      fechaB = fechaCorte(cs.cB).toLocaleDateString('es-MX', { day:'numeric', month:'short', year:'2-digit' }).replace(',','').replace(/ /g,'/');
       pedA = dA.pedidos || 0; renA = dA.renglones || 0;
       cosA = dA.costo || 0;
       kuA  = dA.kumo  || 0; vtA  = dA.vtas  || 0;
       plazoSnapA = dA.plazos || {}; // { plazo: count }
     }
-    // Renglones cerrados / nuevos desde pedidoCodigoList
-    const listA = (cs.cA.pedidoCodigoList || []).filter(x => x.cen === centro);
-    const listB = (cs.cB.pedidoCodigoList || []).filter(x => x.cen === centro);
+    // Renglones reales cerrados / nuevos de este centro
+    const listA = cs.renA.filter(x => x.cen === centro);
+    const listB = cs.renB.filter(x => x.cen === centro);
+    rengA = listA.length;
+    rengB = listB.length;
     if (listA.length > 0 || listB.length > 0) {
       haComp = haComp || true;
-      if (!fechaA) fechaA = new Date(cs.cA.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'2-digit'}).replace(',','').replace(/ /g,'/');
-      if (!fechaB) fechaB = new Date(cs.cB.ts).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'2-digit'}).replace(',','').replace(/ /g,'/');
-      const keyFn = x => x.ped+'||'+x.cod;
-      const setA = new Set(listA.map(keyFn));
-      const setB = new Set(listB.map(keyFn));
-      rengCerrados = listA.filter(x => !setB.has(keyFn(x))).length;
-      rengNuevos   = listB.filter(x => !setA.has(keyFn(x))).length;
-      permanecen   = listA.filter(x =>  setB.has(keyFn(x))).length;
+      if (!fechaA) fechaA = fechaCorte(cs.cA).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'2-digit'}).replace(',','').replace(/ /g,'/');
+      if (!fechaB) fechaB = fechaCorte(cs.cB).toLocaleDateString('es-MX',{day:'numeric',month:'short',year:'2-digit'}).replace(',','').replace(/ /g,'/');
+      rengCerrados = listA.filter(x => !x.sigue).length;
+      rengNuevos   = listB.filter(x => !x.sigue).length;
+      permanecen   = listA.filter(x =>  x.sigue).length;
       pctAvance    = listA.length > 0 ? ((rengCerrados/listA.length)*100).toFixed(1) : '0.0';
       pctNuevos    = listB.length > 0 ? ((rengNuevos/listB.length)*100).toFixed(1) : '0.0';
       if (!renA) renA = listA.length;
@@ -6317,12 +7232,10 @@ function buildInformeCentroWord(centro, rows, cs, dateStr, ts) {
     if (cp!==null) resumen.push({ icon:parseFloat(cp)<=0?'⏱':'⚠', c:dc(cosA,cosB), t:`Costo ${parseFloat(cp)<=0?'disminuyó':'aumentó'} ${cp}% (${fmtM(Math.abs(cosB-cosA))} ${parseFloat(cp)<=0?'menos':'más'}). ${parseFloat(cp)<=0?'Recuperación positiva.':'Requiere atención.'}` });
     const id=immB-immA;
     if (immA>0||immB>0) resumen.push({ icon:'⚡', c:id>0?'#C0392B':'#1E8449', t:`${id>0?'Aumentaron':'Disminuyeron'} las entregas inmediatas pendientes: ${immA} → ${immB} (${id>=0?'+':''}${id}). ${id>0?'Prioridad máxima.':'Mejora registrada.'}` });
-    if (renA>0) {
-      const av=(((renA-renB)/renA)*100).toFixed(1);
-      const cerr=renA>renB?renA-renB:0;
-      resumen.push({ icon:'📋', c:parseFloat(av)>=50?'#1E8449':'#C0392B', t:`Avance: ${av}% de renglones cerrados (${fmt(cerr)}). Meta: superar 50%.` });
+    if (rengA>0) {
+      resumen.push({ icon:'📋', c:parseFloat(pctAvance)>=50?'#1E8449':'#C0392B', t:`Avance: ${pctAvance}% de renglones cerrados (${fmt(rengCerrados)}). Meta: superar 50%.` });
     }
-    if (rengNuevos>rengCerrados) resumen.push({ icon:'⚠', c:'#C0392B', t:`Nuevos pedidos (${fmt(rengNuevos)}) superan a los cerrados (${fmt(rengCerrados)}). La carga neta aumentó.` });
+    if (rengNuevos>rengCerrados) resumen.push({ icon:'⚠', c:'#C0392B', t:`Renglones nuevos (${fmt(rengNuevos)}) superan a los cerrados (${fmt(rengCerrados)}). La carga neta aumentó.` });
   }
   if (immB>0) resumen.push({ icon:'🔧', c:'#C55A11', t:'Acción: validar inventario disponible y liberar renglones de entrega inmediata en las próximas 24h.' });
 
@@ -6435,7 +7348,7 @@ table { border-collapse:collapse; width:100%; }
 </tr>
 </table>
 
-${haComp && (renA>0||renB>0) ? `
+${rengA>0||rengB>0 ? `
 <!-- ═══ RENGLONES CERRADOS / NUEVOS ════════════════════════ -->
 <div style="margin-top:12px;">
 <table style="border-collapse:collapse;margin:0 auto;" cellpadding="0" cellspacing="0">
@@ -6449,8 +7362,8 @@ ${haComp && (renA>0||renB>0) ? `
   ${th('% Nuevos','text-align:center;min-width:70px;background:#B8860B !important;')}
 </tr>
 <tr style="background:#EBF5FB;">
-  ${tdC(fmt(renA),'font-weight:bold;')}
-  ${tdC(fmt(renB),'font-weight:bold;')}
+  ${tdC(fmt(rengA),'font-weight:bold;')}
+  ${tdC(fmt(rengB),'font-weight:bold;')}
   ${tdC(fmt(rengCerrados),'font-weight:bold;color:#1E8449;')}
   ${tdC(pctAvance+'%','font-weight:bold;color:#1E8449;')}
   ${tdC(fmt(permanecen),'font-weight:bold;')}
@@ -6565,4 +7478,3 @@ window.addEventListener('DOMContentLoaded', async () => {
 </script>
 </body>
 </html>
-
