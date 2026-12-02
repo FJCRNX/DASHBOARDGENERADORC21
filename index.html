@@ -5671,25 +5671,42 @@ function renderEmailBody() {
     return;
   }
 
-  const dateStr = new Date().toLocaleDateString('es-MX', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  // ============================================
+  // ESTILO COMPACTO COMPATIBLE CON OUTLOOK
+  // Sólo tablas, atributos bgcolor y estilos en línea (Outlook ignora CSS en <style>).
+  // ============================================
+  const C = { navy: '#1F3864', green: '#1E8449', red: '#A93226', teal: '#117A65', amber: '#B9770E',
+              blue: '#1F618D', wine: '#7B241C', purple: '#7D3C98', mr12: '#6C3483',
+              txt: '#222222', grey: '#999999', tot: '#E8ECF2', alt: '#F7F9FB', grp: '#EEF1F5' };
+  const FF = 'font-family:Arial,Helvetica,sans-serif;';
+  const BD = 'border:1px solid #D0D5DD;';
+  const UMBRAL_OTROS_PCT = 0.5;   // centros con menos de este % del costo (y sin pendientes de Sol. Ped. ni sobrepedido) se agrupan en "Otros"
+
+  const TH = (t, bg = C.navy, align = 'center', colspan = 1) =>
+    `<td${colspan > 1 ? ` colspan="${colspan}"` : ''} bgcolor="${bg}" align="${align}" style="${FF}font-size:10px;font-weight:bold;color:#FFFFFF;background-color:${bg};padding:3px 5px;line-height:13px;${BD}">${t}</td>`;
+  const TD = (t, { align = 'right', bg = '#FFFFFF', color = C.txt, bold = false, wrap = false } = {}) => {
+    if (t === '' || t === null || t === undefined || t === '—') { t = '—'; color = C.grey; }
+    return `<td${wrap ? '' : ' nowrap="nowrap"'} bgcolor="${bg}" align="${align}" style="${FF}font-size:11px;color:${color};${bold ? 'font-weight:bold;' : ''}background-color:${bg};padding:2px 5px;line-height:14px;${BD}">${t}</td>`;
+  };
+  const TBL = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">';
+  const H2 = (t, c = C.navy) => `<p style="${FF}font-size:14px;font-weight:bold;color:${c};margin:16px 0 3px 0;border-bottom:2px solid ${c};padding-bottom:2px;">${t}</p>`;
+  const H3 = (t, c) => `<p style="${FF}font-size:12px;font-weight:bold;color:${c};margin:8px 0 1px 0;">${t}</p>`;
+  const NOTE = (t, m = '0 0 5px 0') => `<p style="${FF}font-size:11px;color:#555555;margin:${m};line-height:15px;">${t}</p>`;
+  const P = (t, m = '0 0 8px 0') => `<p style="${FF}font-size:13px;color:${C.txt};margin:${m};line-height:18px;">${t}</p>`;
+  // Costo compacto: $2.52M · $955K · $3.6K · $44
+  const fmtK = n => {
+    const a = Math.abs(n);
+    if (a >= 1e6) return '$' + (n / 1e6).toFixed(2) + 'M';
+    if (a >= 1e5) return '$' + Math.round(n / 1e3) + 'K';
+    if (a >= 1e3) return '$' + (n / 1e3).toFixed(1) + 'K';
+    return '$' + fmt(n);
+  };
+  const pct1 = v => v.toFixed(1) + '%';
 
   // KPIs globales
   const totalPedidos = countDistinct(EMAIL_ROWS, 'Numero de Pedido');
   const totalRenglones = EMAIL_ROWS.length;
   const totalCosto = sumField(EMAIL_ROWS, 'Costo de Venta Contable Pendiente');
-
-  // Tabla por sucursal (org de ventas)
-  const byOrg = {};
-  EMAIL_ROWS.forEach(r => {
-    const o = col(r,'Organizacion de Ventas') || '(Sin org)';
-    const ped = col(r,'Numero de Pedido');
-    const costo = parseFloat(col(r,'Costo de Venta Contable Pendiente')) || 0;
-    if (!byOrg[o]) byOrg[o] = { peds: new Set(), renglones: 0, costo: 0 };
-    byOrg[o].peds.add(ped);
-    byOrg[o].renglones++;
-    byOrg[o].costo += costo;
-  });
-  const orgEntries = Object.entries(byOrg).sort((a,b) => b[1].costo - a[1].costo);
 
   // Filtros activos del dashboard (se aplican también a la comparación)
   const centroFiltroActivo = document.getElementById('filter-centro')?.value || '';
@@ -5697,16 +5714,16 @@ function renderEmailBody() {
   const orgsEnDatos = [...new Set(EMAIL_ROWS.map(r => col(r,'Organizacion de Ventas')).filter(Boolean))];
   // Organización única del corte: filtro seleccionado, o la única org presente en los datos
   const orgUnica = orgFiltroActivo || (orgsEnDatos.length === 1 ? orgsEnDatos[0] : '');
+  // Con varias organizaciones (sin filtro) se muestra la columna Org. en las tablas
+  const multiOrg = !orgUnica;
+  const orgAlcance = orgUnica || 'General';
+  const orgAlcanceTexto = orgUnica ? `de <b>${escHtml(orgUnica)}</b>` : '<b>general (todas las organizaciones)</b>';
 
-  // Intentar obtener datos de comparación del último estado
+  // ============================================
+  // COMPARACIÓN (última carga vs penúltima)
+  // ============================================
   const cs = window._lastCompState;
-  let compBlock = '';
   let compDateA = '', compDateB = '';
-  let resumenAvanceHTML = '';
-
-  // Listas de comparación filtradas por centro / organización única, para que
-  // los totales de la tabla final (y los de la tabla por centro) sólo cuenten
-  // la organización seleccionada.
   // Igual que el resto del correo, no se cuentan los documentos tipo ZAP0.
   const filtrarListaComp = (list, orgData) => (list || []).filter(x =>
     !x.zap0 &&
@@ -5714,222 +5731,54 @@ function renderEmailBody() {
     (!orgUnica || (orgData || {})[x.cen] === orgUnica));
   const compListA = cs && cs.cA ? filtrarListaComp(cs.renA, cs.cA.orgData) : [];
   const compListB = cs && cs.cB ? filtrarListaComp(cs.renB, cs.cB.orgData) : [];
-
-  if (cs) {
-    const { cA, cB } = cs;
-    compDateA = fechaCorte(cA).toLocaleDateString('es-MX', { dateStyle: 'medium' });
-    compDateB = fechaCorte(cB).toLocaleDateString('es-MX', { dateStyle: 'medium' });
-
-    const listA = compListA;
-    const listB = compListB;
-    if (listA.length > 0 && listB.length > 0) {
-      const cerrados = listA.filter(x => !x.sigue).length;
-      const nuevos = listB.filter(x => !x.sigue).length;
-      const pctAv = listA.length > 0 ? ((cerrados / listA.length) * 100).toFixed(1) : '0.0';
-      const pctNu = listB.length > 0 ? ((nuevos / listB.length) * 100).toFixed(1) : '0.0';
-
-      resumenAvanceHTML = `
-      <table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;font-size:10pt;margin-bottom:14px;">
-        <tr style="background:#1F3864;color:#fff;">
-          <th style="padding:7px 10px;text-align:center;">Reng. Carga A<br><span style="font-weight:400;font-size:8.5pt;">${compDateA}</span></th>
-          <th style="padding:7px 10px;text-align:center;">Reng. Carga B<br><span style="font-weight:400;font-size:8.5pt;">${compDateB}</span></th>
-          <th style="padding:7px 10px;text-align:center;color:#90EE90;">✅ Cerrados</th>
-          <th style="padding:7px 10px;text-align:center;color:#90EE90;">% Avance</th>
-          <th style="padding:7px 10px;text-align:center;color:#FFD700;">🆕 Nuevos</th>
-          <th style="padding:7px 10px;text-align:center;color:#FFD700;">% a Validar</th>
-        </tr>
-        <tr style="background:#EBF5FB;">
-          <td style="padding:6px 10px;text-align:center;font-weight:bold;">${fmt(listA.length)}</td>
-          <td style="padding:6px 10px;text-align:center;font-weight:bold;">${fmt(listB.length)}</td>
-          <td style="padding:6px 10px;text-align:center;font-weight:bold;color:#1E8449;">${fmt(cerrados)}</td>
-          <td style="padding:6px 10px;text-align:center;font-weight:bold;color:#1E8449;">${pctAv}%</td>
-          <td style="padding:6px 10px;text-align:center;font-weight:bold;color:#B8860B;">${fmt(nuevos)}</td>
-          <td style="padding:6px 10px;text-align:center;font-weight:bold;color:#B8860B;">${pctNu}%</td>
-        </tr>
-      </table>`;
-
-      compBlock = ` y comparación de las fechas <strong>${compDateA}</strong> vs <strong>${compDateB}</strong>`;
-    }
-  }
-
-  // ============================================
-  // TABLA UNIFICADA: CENTROS DESGLOSADOS CON KPIs + COMPARACIÓN
-  // Reemplaza el bloque viejo de "Centros incluidos" (lista plana) por una
-  // tabla con una fila POR CENTRO que muestra:
-  //   Centro · Org · Pedidos únicos · Renglones · Costo Venta · % del total
-  //   · ✅ Cerrados · 🆕 Nuevos   (estas dos últimas solo si hay comparación)
-  // Respeta los filtros activos del dashboard (filter-org + filter-centro).
-  // ============================================
-  const filtrosActivos = [];
-  if (orgFiltroActivo) filtrosActivos.push(`Org. Ventas: <strong>${orgFiltroActivo}</strong>`);
-  if (centroFiltroActivo) filtrosActivos.push(`Centro: <strong>${centroFiltroActivo}</strong>`);
-
-  // Alcance real del corte: si hay filtro de organización activo se usa ese;
-  // si no hay filtro pero los datos cargados son de una sola organización, se
-  // usa esa; si hay varias organizaciones sin filtrar, se marca como General.
-  const orgAlcance = orgFiltroActivo || (orgsEnDatos.length === 1 ? orgsEnDatos[0] : 'General');
-  const orgAlcanceTexto = orgFiltroActivo
-    ? `de <strong>${orgFiltroActivo}</strong>`
-    : (orgsEnDatos.length === 1 ? `de <strong>${orgsEnDatos[0]}</strong>` : '<strong>general (todas las organizaciones)</strong>');
-  const orgTotalLabel = (orgFiltroActivo || orgsEnDatos.length === 1) ? `de ${orgAlcance}` : 'general';
-
-  // 1) Agregar EMAIL_ROWS por centro (datos del corte actual)
-  const byCentro = {};
-  EMAIL_ROWS.forEach(r => {
-    const c = col(r,'Centro') || '(Sin centro)';
-    const o = col(r,'Organizacion de Ventas') || '(Sin org)';
-    const ped = col(r,'Numero de Pedido');
-    const costo = parseFloat(col(r,'Costo de Venta Contable Pendiente')) || 0;
-    if (!byCentro[c]) byCentro[c] = { org: o, peds: new Set(), renglones: 0, costo: 0 };
-    byCentro[c].peds.add(ped);
-    byCentro[c].renglones++;
-    byCentro[c].costo += costo;
-  });
-
-  // 2) Calcular Cerrados / Nuevos por centro (si hay estado de comparación)
-  const cerradosByC = {};
-  const nuevosByC = {};
-  let hayComparacion = false;
+  const cerradosByC = {}, nuevosByC = {};
+  let hayComparacion = false, avance = null;
   if (cs && cs.cA && cs.cB) {
-    // Mismas listas filtradas (centro / organización única) que la tabla final
-    const listA = compListA;
-    const listB = compListB;
-    if (listA.length > 0 || listB.length > 0) {
-      listA.filter(x => !x.sigue).forEach(x => {
-        cerradosByC[x.cen] = (cerradosByC[x.cen] || 0) + 1;
-      });
-      listB.filter(x => !x.sigue).forEach(x => {
-        nuevosByC[x.cen] = (nuevosByC[x.cen] || 0) + 1;
-      });
-      hayComparacion = (listA.length > 0 || listB.length > 0);
+    compDateA = fechaCorte(cs.cA).toLocaleDateString('es-MX', { dateStyle: 'medium' });
+    compDateB = fechaCorte(cs.cB).toLocaleDateString('es-MX', { dateStyle: 'medium' });
+    if (compListA.length > 0 || compListB.length > 0) {
+      hayComparacion = true;
+      compListA.filter(x => !x.sigue).forEach(x => { cerradosByC[x.cen] = (cerradosByC[x.cen] || 0) + 1; });
+      compListB.filter(x => !x.sigue).forEach(x => { nuevosByC[x.cen] = (nuevosByC[x.cen] || 0) + 1; });
+    }
+    if (compListA.length > 0 && compListB.length > 0) {
+      const cerrados = compListA.filter(x => !x.sigue).length;
+      const nuevos = compListB.filter(x => !x.sigue).length;
+      avance = {
+        a: compListA.length, b: compListB.length, cerrados, nuevos,
+        pctAv: (cerrados / compListA.length) * 100, pctNu: (nuevos / compListB.length) * 100
+      };
     }
   }
 
-  // 3) Combinar: lista de centros = filtrados + centros con cerrados/nuevos
-  const allCentros = new Set([
-    ...Object.keys(byCentro),
-    ...Object.keys(cerradosByC),
-    ...Object.keys(nuevosByC)
-  ]);
-
-  // 4) Construir filas (ordenadas por costo DESC)
-  const centroRows = [...allCentros].map(cen => {
-    const d = byCentro[cen] || { org: '—', peds: new Set(), renglones: 0, costo: 0 };
-    return {
-      cen,
-      org: d.org,
-      peds: d.peds.size,
-      renglones: d.renglones,
-      costo: d.costo,
-      pct: totalCosto > 0 ? (d.costo / totalCosto) * 100 : 0,
-      cerrados: cerradosByC[cen] || 0,
-      nuevos: nuevosByC[cen] || 0
-    };
-  }).sort((a, b) => b.costo - a.costo);
-
-  // 5) Totales para fila de pie
-  const totRenglones = centroRows.reduce((a,b) => a + b.renglones, 0);
-  const totPeds = centroRows.reduce((a,b) => a + b.peds, 0);
-  const totCostoT = centroRows.reduce((a,b) => a + b.costo, 0);
-  const totCerrados = centroRows.reduce((a,b) => a + b.cerrados, 0);
-  const totNuevos = centroRows.reduce((a,b) => a + b.nuevos, 0);
-
-  let detalleCentroBlock = '';
-  if (centroRows.length > 0) {
-    const colsCompHead = hayComparacion
-      ? `<th style="padding:7px 8px;text-align:center;background:#1E8449;color:#fff;">✅ Cerrados</th>
-         <th style="padding:7px 8px;text-align:center;background:#B8860B;color:#fff;">🆕 Nuevos</th>`
-      : '';
-    const colspanTotal = hayComparacion ? 7 : 5;
-
-    const rowsHtml = centroRows.map((o, i) => {
-      const bg = i % 2 === 0 ? '#EBF5FB' : '#fff';
-      const colsComp = hayComparacion
-        ? `<td style="padding:5px 8px;text-align:center;font-weight:bold;color:#1E8449;">${o.cerrados > 0 ? fmt(o.cerrados) : '—'}</td>
-           <td style="padding:5px 8px;text-align:center;font-weight:bold;color:#B8860B;">${o.nuevos > 0 ? fmt(o.nuevos) : '—'}</td>`
-        : '';
-      return `<tr style="background:${bg};">
-        <td style="padding:5px 8px;font-weight:bold;color:#0284c7;">${o.cen}</td>
-        <td style="padding:5px 8px;font-size:9pt;color:#1F3864;">${o.org}</td>
-        <td style="padding:5px 8px;text-align:center;">${fmt(o.peds)}</td>
-        <td style="padding:5px 8px;text-align:center;">${fmt(o.renglones)}</td>
-        <td style="padding:5px 8px;text-align:center;font-weight:bold;color:#1F3864;">${fmtM(o.costo)}</td>
-        <td style="padding:5px 8px;text-align:center;color:#C55A11;font-weight:bold;">${o.pct.toFixed(1)}%</td>
-        ${colsComp}
-      </tr>`;
-    }).join('');
-
-    const filaTotal = `<tr style="background:#D6EAF8;border-top:2px solid #1F3864;">
-      <td colspan="2" style="padding:7px 8px;font-weight:bold;color:#1F3864;text-transform:uppercase;font-size:9pt;">Total${filtrosActivos.length > 0 ? ' filtrado' : ''}</td>
-      <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#1F3864;">${fmt(totPeds)}</td>
-      <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#1F3864;">${fmt(totRenglones)}</td>
-      <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#C55A11;">${fmtM(totCostoT)}</td>
-      <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#1F3864;">100.0%</td>
-      ${hayComparacion ? `<td style="padding:7px 8px;text-align:center;font-weight:bold;color:#1E8449;">${fmt(totCerrados)}</td>
-                          <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#B8860B;">${fmt(totNuevos)}</td>` : ''}
-    </tr>`;
-
-    detalleCentroBlock = `
-<p><strong>Detalle desglosado por Centro${filtrosActivos.length > 0 ? ' ('+filtrosActivos.join(', ')+')' : ''}:</strong></p>
-<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:9.5pt;border:1px solid #BDC3C7;margin-bottom:16px;">
-  <tr style="background:#1F3864;color:#fff;">
-    <th style="padding:7px 8px;text-align:left;">Centro</th>
-    <th style="padding:7px 8px;text-align:left;">Org. Ventas</th>
-    <th style="padding:7px 8px;text-align:center;">Pedidos Únicos</th>
-    <th style="padding:7px 8px;text-align:center;">Renglones</th>
-    <th style="padding:7px 8px;text-align:center;">Costo de Venta</th>
-    <th style="padding:7px 8px;text-align:center;">% del total</th>
-    ${colsCompHead}
-  </tr>
-  ${rowsHtml}
-  ${filaTotal}
-</table>`;
-  }
-
-  // Tabla de pedidos únicos y renglones por organización
-  const orgTableRows = orgEntries.map(([ org, d ], i) => {
-    const pctCosto = totalCosto > 0 ? ((d.costo / totalCosto) * 100).toFixed(1) : '0.0';
-    return `<tr style="background:${i%2===0?'#EBF5FB':'#fff'};">
-      <td style="padding:5px 10px;font-weight:bold;color:#1F3864;">${org}</td>
-      <td style="padding:5px 10px;text-align:center;">${fmt(d.peds.size)}</td>
-      <td style="padding:5px 10px;text-align:center;">${fmt(d.renglones)}</td>
-      <td style="padding:5px 10px;text-align:center;font-weight:bold;color:#1F3864;">${fmtM(d.costo)}</td>
-      <td style="padding:5px 10px;text-align:center;">${pctCosto}%</td>
-    </tr>`;
-  }).join('');
-  const orgTotalRow = `<tr style="background:#D6EAF8;border-top:2px solid #1F3864;">
-      <td style="padding:7px 10px;font-weight:bold;color:#1F3864;text-transform:uppercase;font-size:9pt;">Total ${escHtml(orgTotalLabel)}</td>
-      <td style="padding:7px 10px;text-align:center;font-weight:bold;color:#1F3864;">${fmt(totalPedidos)}</td>
-      <td style="padding:7px 10px;text-align:center;font-weight:bold;color:#1F3864;">${fmt(totalRenglones)}</td>
-      <td style="padding:7px 10px;text-align:center;font-weight:bold;color:#C55A11;">${fmtM(totalCosto)}</td>
-      <td style="padding:7px 10px;text-align:center;font-weight:bold;color:#1F3864;">100.0%</td>
-    </tr>`;
-
   // ============================================
-  // SOLICITUD DE PEDIDO / SOBREPEDIDO SIN COBERTURA / PEDIDOS MR12
+  // AGREGADOS POR CENTRO: pendiente, sobrepedido sin SolPed, MR12
   // Todo sobre EMAIL_ROWS, así respeta los filtros de organización y centro.
   // ============================================
-  const thE = 'padding:7px 8px;text-align:center;';
-  const tdE = 'padding:5px 8px;';
-  const tablaE = 'width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:9.5pt;border:1px solid #BDC3C7;margin-bottom:16px;"';
-
+  const byCentro = {};
   const sinCobByCen = {};   // SOBREPEDIDO sin Solicitud de Pedido y sin OC, por centro
   const mr12ByPed = {};     // pedidos únicos con MR12 (Motivo de Rechazo = 12)
   EMAIL_ROWS.forEach(r => {
     const cen = col(r,'Centro') || '(Sin centro)';
-    const cod = String(col(r,'Codigo de Material') || '').trim() || '(Sin código)';
+    const org = col(r,'Organizacion de Ventas') || '(Sin org)';
     const ped = String(col(r,'Numero de Pedido') || '').trim();
+    const costo = numVal(col(r,'Costo de Venta Contable Pendiente'));
+    if (!byCentro[cen]) byCentro[cen] = { org, peds: new Set(), renglones: 0, costo: 0 };
+    byCentro[cen].peds.add(col(r,'Numero de Pedido'));
+    byCentro[cen].renglones++;
+    byCentro[cen].costo += costo;
+
     const solPed = numVal(col(r,'Solicitud de Pedido'));
     const oc = numVal(col(r,'Orden de Compra'));
-
     if (solPed === 0 && esSobrePedido(col(r,'Plazo de Entrega')) && oc <= 0) {
       // Sobrepedido sin solicitud de pedido; si el renglón ya tiene OC se omite.
       // Solicitud de Pedido negativa no se considera (ni aquí ni en la tabla de SolPed).
+      const cod = String(col(r,'Codigo de Material') || '').trim() || '(Sin código)';
       if (!sinCobByCen[cen]) sinCobByCen[cen] = { renglones: 0, peds: new Set(), cods: new Set(), costo: 0 };
       sinCobByCen[cen].renglones++;
       if (ped) sinCobByCen[cen].peds.add(ped);
       sinCobByCen[cen].cods.add(cod);
-      sinCobByCen[cen].costo += numVal(col(r,'Costo de Venta Contable Pendiente'));
+      sinCobByCen[cen].costo += costo;
     }
 
     // MR12: columna "Motivo de Rechazo" = 12 (viene como texto "12" o número 12)
@@ -5940,139 +5789,183 @@ function renderEmailBody() {
         cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r), renglones: 0, costo: 0
       };
       mr12ByPed[ped].renglones++;
-      mr12ByPed[ped].costo += numVal(col(r,'Costo de Venta Contable Pendiente'));
+      mr12ByPed[ped].costo += costo;
     }
   });
 
-  // Tabla 1: códigos por centro con Solicitud de Pedido (cantidad = máximo por centro&código)
+  // Cumplimiento de Solicitud de Pedido + OC por centro
   const solPedRows = calcSolicitudPedido(EMAIL_ROWS);
-  let solPedBlock = '';
-  if (solPedRows.length > 0) {
-    const totSP = solPedRows.reduce((a, x) => ({ p: a.p + x.pend, c: a.c + x.cubierto }), { p: 0, c: 0 });
-    const pctTot = totSP.p > 0 ? (totSP.c / totSP.p) * 100 : 100;
-    const cumplen = solPedRows.filter(x => x.pctCumpl >= 100);
-    const noCumplen = solPedRows.filter(x => x.pctCumpl < 100).sort((a, b) => a.pctCumpl - b.pctCumpl);
+  const porCenSP = calcSolPedPorCentro(solPedRows);
+  const spByCen = {};
+  porCenSP.forEach(x => { spByCen[x.cen] = x; });
+  const totSP = porCenSP.reduce((a, x) => ({ s: a.s + x.skus, sn: a.sn + x.skusNoCumplen, p: a.p + x.pend, c: a.c + x.cubierto }), { s: 0, sn: 0, p: 0, c: 0 });
+  const haySolPed = porCenSP.length > 0;
+  const pctSPTot = totSP.p > 0 ? (totSP.c / totSP.p) * 100 : 100;
 
-    // Tabla compacta POR CENTRO: SKUs, SKUs que cumplen / no cumplen, piezas y % de cumplimiento.
-    // (El detalle por código se exporta en la hoja "SOLICITUD PEDIDO" del Excel del Analizador.)
-    const porCen = calcSolPedPorCentro(solPedRows);
-    const tot = porCen.reduce((a, x) => ({ s: a.s + x.skus, sc: a.sc + x.skusCumplen, sn: a.sn + x.skusNoCumplen, p: a.p + x.pend, c: a.c + x.cubierto }), { s: 0, sc: 0, sn: 0, p: 0, c: 0 });
-    const colPct = v => v >= 100 ? '#1E8449' : v >= 80 ? '#B8860B' : '#C0392B';
-    solPedBlock = `
-<p><strong>Cumplimiento de Solicitud de Pedido + OC por Centro — cumplimiento general: ${pctTot.toFixed(1)}%</strong></p>
-<table ${tablaE}>
-  <tr style="background:#1F3864;color:#fff;">
-    <th style="${thE}text-align:left;">Centro</th>
-    <th style="${thE}text-align:left;">Org. Ventas</th>
-    <th style="${thE}">SKUs con Sol. Ped.</th>
-    <th style="${thE}background:#1E8449;">SKUs cumplen</th>
-    <th style="${thE}background:#C0392B;">SKUs no cumplen</th>
-    <th style="${thE}">Piezas pendientes</th>
-    <th style="${thE}">Piezas cumplidas</th>
-    <th style="${thE}">% Cumplimiento</th>
-  </tr>
-  ${porCen.map((x, i) => `<tr style="background:${i % 2 === 0 ? '#EBF5FB' : '#fff'};">
-    <td style="${tdE}font-weight:bold;color:#0284c7;">${escHtml(x.cen)}</td>
-    <td style="${tdE}font-size:9pt;">${escHtml(x.org)}</td>
-    <td style="${tdE}text-align:center;">${fmt(x.skus)}</td>
-    <td style="${tdE}text-align:center;color:#1E8449;font-weight:bold;">${fmt(x.skusCumplen)}</td>
-    <td style="${tdE}text-align:center;color:#C0392B;font-weight:bold;">${x.skusNoCumplen > 0 ? fmt(x.skusNoCumplen) : '—'}</td>
-    <td style="${tdE}text-align:center;">${fmt(x.pend)}</td>
-    <td style="${tdE}text-align:center;">${fmt(x.cubierto)}</td>
-    <td style="${tdE}text-align:center;font-weight:bold;color:${colPct(x.pct)};">${x.pct.toFixed(1)}%</td>
-  </tr>`).join('')}
-  <tr style="background:#D6EAF8;border-top:2px solid #1F3864;">
-    <td colspan="2" style="padding:7px 8px;font-weight:bold;color:#1F3864;text-transform:uppercase;font-size:9pt;">Total general</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmt(tot.s)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#1E8449;">${fmt(tot.sc)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#C0392B;">${fmt(tot.sn)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmt(tot.p)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmt(tot.c)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;color:${colPct(pctTot)};">${pctTot.toFixed(1)}%</td>
-  </tr>
-</table>`;
-  } else {
-    solPedBlock = ''; // sin información: se oculta el párrafo/tabla
+  const haySobrepedido = Object.keys(sinCobByCen).length > 0;
+  const totSob = Object.values(sinCobByCen).reduce((a, d) => ({ r: a.r + d.renglones, p: a.p + d.peds.size, c: a.c + d.costo }), { r: 0, p: 0, c: 0 });
+  const maxSobCosto = Math.max(0, ...Object.values(sinCobByCen).map(d => d.costo));
+
+  // ============================================
+  // 1. RESUMEN POR CENTRO (una sola tabla)
+  // Reúne lo que antes eran 4 tablas: detalle por centro, tabla por sucursal,
+  // cumplimiento de Sol. Ped. + OC y sobrepedido sin Sol. Ped.
+  // ============================================
+  const allCentros = new Set([...Object.keys(byCentro), ...Object.keys(cerradosByC), ...Object.keys(nuevosByC),
+                              ...Object.keys(spByCen), ...Object.keys(sinCobByCen)]);
+  let centroRows = [...allCentros].map(cen => {
+    const d = byCentro[cen] || { org: (spByCen[cen] || {}).org || '—', peds: new Set(), renglones: 0, costo: 0 };
+    const sp = spByCen[cen];
+    const sob = sinCobByCen[cen];
+    return {
+      cen, org: d.org, peds: d.peds.size, renglones: d.renglones, costo: d.costo,
+      pct: totalCosto > 0 ? (d.costo / totalCosto) * 100 : 0,
+      cerrados: cerradosByC[cen] || 0, nuevos: nuevosByC[cen] || 0,
+      spPct: sp ? sp.pct : null, spFalt: sp ? Math.max(0, sp.pend - sp.cubierto) : 0, spNo: sp ? sp.skusNoCumplen : 0,
+      sobR: sob ? sob.renglones : 0, sobC: sob ? sob.costo : 0
+    };
+  }).sort((a, b) => b.costo - a.costo);
+
+  // Centros pequeños y sin pendientes de Sol. Ped. ni sobrepedido → una fila "Otros N"
+  const esMenor = x => x.pct < UMBRAL_OTROS_PCT && (x.spPct === null || x.spPct >= 100) && x.sobR === 0;
+  const menores = centroRows.filter(esMenor);
+  let otrosNombres = '';
+  if (menores.length >= 3) {
+    centroRows = centroRows.filter(x => !esMenor(x));
+    const s = (k) => menores.reduce((a, x) => a + x[k], 0);
+    const conSP = menores.filter(x => x.spPct !== null);
+    centroRows.push({
+      cen: `Otros ${menores.length}*`, org: multiOrg ? [...new Set(menores.map(x => x.org))].join(', ') : '',
+      peds: s('peds'), renglones: s('renglones'), costo: s('costo'), pct: s('pct'),
+      cerrados: s('cerrados'), nuevos: s('nuevos'),
+      spPct: conSP.length ? 100 : null, spFalt: 0, spNo: 0, sobR: 0, sobC: 0, esOtros: true
+    });
+    otrosNombres = menores.map(x => x.cen).join(', ');
+    const conSPTxt = conSP.length ? `; con Sol. Ped. al 100%: ${conSP.map(x => x.cen).join(', ')}` : '';
+    otrosNombres = `* Otros ${menores.length}: ${otrosNombres} (cada uno con menos de ${UMBRAL_OTROS_PCT}% del costo${conSPTxt}).`;
   }
 
-  // Tabla 2: SOBREPEDIDO sin Solicitud de Pedido (renglones con OC omitidos)
-  const sinCobRows = Object.entries(sinCobByCen).sort((a, b) => b[1].renglones - a[1].renglones);
-  let sinCobBlock = '';
-  if (sinCobRows.length > 0) {
-    const tot = sinCobRows.reduce((a, [, d]) => ({ r: a.r + d.renglones, p: a.p + d.peds.size, c: a.c + d.costo }), { r: 0, p: 0, c: 0 });
-    sinCobBlock = `
-<p><strong>Renglones con plazo SOBREPEDIDO sin Solicitud de Pedido:</strong></p>
-<table ${tablaE}>
-  <tr style="background:#922B21;color:#fff;">
-    <th style="${thE}text-align:left;">Centro</th>
-    <th style="${thE}">Renglones sin SolPed</th>
-    <th style="${thE}">Pedidos Únicos</th>
-    <th style="${thE}">Códigos Distintos</th>
-    <th style="${thE}">Costo de Venta</th>
-  </tr>
-  ${sinCobRows.map(([cen, d], i) => `<tr style="background:${i % 2 === 0 ? '#FDEDEC' : '#fff'};">
-    <td style="${tdE}font-weight:bold;color:#0284c7;">${escHtml(cen)}</td>
-    <td style="${tdE}text-align:center;font-weight:bold;color:#922B21;">${fmt(d.renglones)}</td>
-    <td style="${tdE}text-align:center;">${fmt(d.peds.size)}</td>
-    <td style="${tdE}text-align:center;">${fmt(d.cods.size)}</td>
-    <td style="${tdE}text-align:center;">${fmtM(d.costo)}</td>
-  </tr>`).join('')}
-  <tr style="background:#F5B7B1;border-top:2px solid #922B21;">
-    <td style="padding:7px 8px;font-weight:bold;color:#922B21;text-transform:uppercase;font-size:9pt;">Total</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;color:#922B21;">${fmt(tot.r)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmt(tot.p)}</td>
-    <td style="padding:7px 8px;text-align:center;">—</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmtM(tot.c)}</td>
-  </tr>
-</table>`;
-  } else {
-    sinCobBlock = ''; // sin información: se oculta el párrafo/tabla
+  const tot = centroRows.reduce((a, x) => ({ p: a.p + x.peds, r: a.r + x.renglones, c: a.c + x.costo, ce: a.ce + x.cerrados, nu: a.nu + x.nuevos }),
+                                { p: 0, r: 0, c: 0, ce: 0, nu: 0 });
+  const colCumpl = v => v < 90 ? C.red : v >= 100 ? C.green : C.txt;
+
+  // Encabezados agrupados
+  let head1 = TH('', C.navy, 'left', multiOrg ? 2 : 1) + TH('Pendiente de picking', C.navy, 'center', 4);
+  let head2 = TH('Centro', C.navy, 'left') + (multiOrg ? TH('Org.', C.navy, 'left') : '') + TH('Pedidos') + TH('Reng.') + TH('Costo') + TH('%');
+  if (hayComparacion) {
+    head1 += TH(`Avance vs ${escHtml(compDateA)}`, C.green, 'center', 2);
+    head2 += TH('Cerrados', C.green) + TH('Nuevos', C.green);
+  }
+  if (haySolPed) {
+    head1 += TH('Sol. Ped. + OC', C.teal, 'center', 2);
+    head2 += TH('% Cumpl.', C.teal) + TH('Pzas faltan', C.teal);
+  }
+  if (haySobrepedido) {
+    head1 += TH('Sobrepedido<br>sin Sol. Ped.', C.amber);
+    head2 += TH('Reng. · Costo', C.amber);
   }
 
-  // Tabla 3: pedidos únicos con MR12
+  const filasCentro = centroRows.map((x, i) => {
+    const bg = i % 2 === 0 ? '#FFFFFF' : C.alt;
+    let tr = TD(escHtml(x.cen), { align: 'left', bg, bold: true, color: x.esOtros ? '#555555' : C.navy })
+      + (multiOrg ? TD(escHtml(x.org), { align: 'left', bg, wrap: true }) : '')
+      + TD(fmt(x.peds), { bg }) + TD(fmt(x.renglones), { bg }) + TD(fmtK(x.costo), { bg }) + TD(pct1(x.pct), { bg });
+    if (hayComparacion) tr += TD(x.cerrados ? fmt(x.cerrados) : '—', { align: 'center', bg }) + TD(x.nuevos ? fmt(x.nuevos) : '—', { align: 'center', bg });
+    if (haySolPed) {
+      tr += x.spPct === null
+        ? TD('—', { align: 'center', bg }) + TD('—', { align: 'center', bg })
+        : TD(pct1(x.spPct), { align: 'center', bg, color: colCumpl(x.spPct), bold: x.spPct < 90 })
+          + TD(x.spFalt ? fmt(x.spFalt) : '—', { align: 'center', bg, color: x.spFalt >= 100 ? C.red : C.txt, bold: x.spFalt >= 100 });
+    }
+    if (haySobrepedido) {
+      const top = x.sobC > 0 && x.sobC === maxSobCosto;
+      tr += TD(x.sobR ? `${fmt(x.sobR)} · ${fmtK(x.sobC)}` : '—', { align: 'center', bg, color: top ? C.amber : C.txt, bold: top });
+    }
+    return `<tr>${tr}</tr>`;
+  }).join('');
+
+  const filtrosActivos = [];
+  if (orgFiltroActivo) filtrosActivos.push(`Org. ${escHtml(orgFiltroActivo)}`);
+  if (centroFiltroActivo) filtrosActivos.push(`Centro ${escHtml(centroFiltroActivo)}`);
+  const totLabel = centroFiltroActivo ? 'Total filtrado' : `Total ${escHtml(orgAlcance)}`;
+  let filaTot = TD(totLabel, { align: 'left', bg: C.tot, bold: true }) + (multiOrg ? TD('', { bg: C.tot }) : '')
+    + TD(fmt(totalPedidos), { bg: C.tot, bold: true }) + TD(fmt(totalRenglones), { bg: C.tot, bold: true })
+    + TD(fmtK(totalCosto), { bg: C.tot, bold: true }) + TD('100%', { bg: C.tot, bold: true });
+  if (hayComparacion) filaTot += TD(fmt(tot.ce), { align: 'center', bg: C.tot, bold: true }) + TD(fmt(tot.nu), { align: 'center', bg: C.tot, bold: true });
+  if (haySolPed) filaTot += TD(pct1(pctSPTot), { align: 'center', bg: C.tot, bold: true, color: colCumpl(pctSPTot) })
+    + TD(fmt(Math.max(0, totSP.p - totSP.c)), { align: 'center', bg: C.tot, bold: true, color: totSP.p - totSP.c >= 100 ? C.red : C.txt });
+  if (haySobrepedido) filaTot += TD(`${fmt(totSob.r)} · ${fmtK(totSob.c)}`, { align: 'center', bg: C.tot, bold: true });
+
+  const notasCentro = [];
+  if (otrosNombres) notasCentro.push(otrosNombres);
+  notasCentro.push('— = sin dato.');
+  if (haySolPed) notasCentro.push(`${fmt(totSP.sn)} de ${fmt(totSP.s)} SKUs con Sol. Ped. no cumplen; pzas faltan = pendientes − cumplidas (Sol. Ped. + OC).`);
+  if (haySobrepedido) notasCentro.push(`Sobrepedido sin Sol. Ped. ni OC: ${fmt(totSob.p)} pedido${totSob.p === 1 ? '' : 's'} único${totSob.p === 1 ? '' : 's'}.`);
+  if (haySolPed) notasCentro.push(`<span style="color:${C.red};font-weight:bold;">Rojo</span> = cumplimiento &lt; 90% o ≥ 100 piezas faltantes.`);
+
+  const resumenCentroBlock = `
+${H2('1. Resumen por centro' + (filtrosActivos.length ? ` <span style="font-weight:normal;font-size:11px;color:#555555;">(${filtrosActivos.join(' · ')})</span>` : ''))}
+${TBL}
+<tr>${head1}</tr>
+<tr>${head2}</tr>
+${filasCentro}
+<tr>${filaTot}</tr>
+</table>
+${NOTE(notasCentro.join(' '), '3px 0 0 0')}`;
+
+  // ============================================
+  // KPIs (tarjetas) + línea de avance
+  // ============================================
+  const kpis = [
+    ['Pedidos pendientes', fmt(totalPedidos), C.navy],
+    ['Renglones pendientes', fmt(totalRenglones), C.navy],
+    ['Costo de venta', fmtK(totalCosto), C.navy]
+  ];
+  if (avance) {
+    kpis.push([`Cerrados vs ${escHtml(compDateA)}`, `${fmt(avance.cerrados)} · ${pct1(avance.pctAv)}`, C.green]);
+    kpis.push(['Renglones nuevos', fmt(avance.nuevos), C.blue]);
+  }
+  if (haySolPed) kpis.push(['Cumpl. Sol. Ped. + OC', pct1(pctSPTot), colCumpl(pctSPTot) === C.txt ? C.teal : colCumpl(pctSPTot)]);
+  const wK = Math.floor(100 / kpis.length);
+  const kpiBlock = `<table role="presentation" width="100%" cellpadding="0" cellspacing="3" border="0"><tr>${kpis.map(([l, v, c]) =>
+    `<td width="${wK}%" valign="top" bgcolor="#F4F6F8" style="background-color:#F4F6F8;border-top:3px solid ${c};padding:5px 6px;">`
+    + `<p style="${FF}font-size:10px;color:#555555;margin:0 0 2px 0;">${l}</p>`
+    + `<p style="${FF}font-size:15px;font-weight:bold;color:${c};margin:0;">${v}</p></td>`).join('')}</tr></table>`;
+  const avanceLine = avance
+    ? NOTE(`Avance: de ${fmt(avance.a)} renglones de la carga del ${escHtml(compDateA)} se cerraron ${fmt(avance.cerrados)} (${pct1(avance.pctAv)}); `
+      + `de los ${fmt(avance.b)} de la carga del ${escHtml(compDateB)}, ${fmt(avance.nuevos)} son nuevos (${pct1(avance.pctNu)}, por validar).`, '4px 0 0 3px')
+    : '';
+
+  // ============================================
+  // PEDIDOS MR12 (se oculta si no hay)
+  // ============================================
+  let secN = 2;
   const mr12Rows = Object.values(mr12ByPed).sort((a, b) => a.cen.localeCompare(b.cen) || String(a.ped).localeCompare(String(b.ped)));
   let mr12Block = '';
   if (mr12Rows.length > 0) {
+    const cols = ['Pedido', 'Centro', ...(multiOrg ? ['Org.'] : []), 'Fecha', 'Cliente', 'Vendedor', 'Reng.', 'Costo'];
     mr12Block = `
-<p><strong>Pedidos con MR12 — Motivo de Rechazo 12 (${fmt(mr12Rows.length)} pedidos):</strong></p>
-<table ${tablaE}>
-  <tr style="background:#6C3483;color:#fff;">
-    <th style="${thE}text-align:left;">Número de Pedido</th>
-    <th style="${thE}text-align:left;">Centro</th>
-    <th style="${thE}text-align:left;">Org. Ventas</th>
-    <th style="${thE}">Fecha Registro</th>
-    <th style="${thE}">Cliente</th>
-    <th style="${thE}text-align:left;">Vendedor</th>
-    <th style="${thE}">Renglones</th>
-    <th style="${thE}">Costo de Venta</th>
-  </tr>
-  ${mr12Rows.map((x, i) => `<tr style="background:${i % 2 === 0 ? '#F4ECF7' : '#fff'};">
-    <td style="${tdE}font-weight:bold;color:#6C3483;">${escHtml(x.ped)}</td>
-    <td style="${tdE}">${escHtml(x.cen)}</td>
-    <td style="${tdE}font-size:9pt;">${escHtml(x.org)}</td>
-    <td style="${tdE}text-align:center;">${escHtml(fmtFechaCorta(x.fecha))}</td>
-    <td style="${tdE}text-align:center;">${escHtml(x.cliente)}</td>
-    <td style="${tdE}font-size:9pt;">${escHtml(x.vendedor)}</td>
-    <td style="${tdE}text-align:center;">${fmt(x.renglones)}</td>
-    <td style="${tdE}text-align:center;">${fmtM(x.costo)}</td>
-  </tr>`).join('')}
-  <tr style="background:#D7BDE2;border-top:2px solid #6C3483;">
-    <td colspan="6" style="padding:7px 8px;font-weight:bold;color:#6C3483;text-transform:uppercase;font-size:9pt;">Total pedidos MR12: ${fmt(mr12Rows.length)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmt(mr12Rows.reduce((a, x) => a + x.renglones, 0))}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmtM(mr12Rows.reduce((a, x) => a + x.costo, 0))}</td>
-  </tr>
+${H2(`${secN++}. Pedidos con MR12 — Motivo de Rechazo 12 (${fmt(mr12Rows.length)})`, C.mr12)}
+${TBL}
+<tr>${cols.map(c => TH(c, C.mr12, ['Pedido', 'Vendedor', 'Org.'].includes(c) ? 'left' : 'center')).join('')}</tr>
+${mr12Rows.map((x, i) => {
+  const bg = i % 2 === 0 ? '#FFFFFF' : C.alt;
+  return `<tr>${TD(escHtml(x.ped), { align: 'left', bg, bold: true, color: C.mr12 })}${TD(escHtml(x.cen), { align: 'center', bg })}`
+    + (multiOrg ? TD(escHtml(x.org), { align: 'left', bg }) : '')
+    + `${TD(escHtml(fmtFechaCorta(x.fecha)), { align: 'center', bg })}${TD(escHtml(x.cliente), { align: 'center', bg })}`
+    + `${TD(escHtml(x.vendedor), { align: 'left', bg })}${TD(fmt(x.renglones), { align: 'center', bg })}${TD(fmtK(x.costo), { bg })}</tr>`;
+}).join('')}
+<tr>${TD('Total', { align: 'left', bg: C.tot, bold: true })}${TD('', { bg: C.tot }).repeat(multiOrg ? 5 : 4)}${TD(fmt(mr12Rows.reduce((a, x) => a + x.renglones, 0)), { align: 'center', bg: C.tot, bold: true })}${TD(fmtK(mr12Rows.reduce((a, x) => a + x.costo, 0)), { bg: C.tot, bold: true })}</tr>
 </table>`;
-  } else {
-    mr12Block = ''; // sin información: se oculta el párrafo/tabla
   }
 
   // ============================================
-  // PEDIDOS SIN FACTURA (Folio Factura vacío)
+  // PEDIDOS SIN FACTURA / NOTA DE CRÉDITO (Folio Factura vacío)
   // Se agrupa POR PEDIDO sobre EMAIL_ROWS (respeta filtros de Org. y Centro).
   // Un pedido se considera "sin factura" si ninguno de sus renglones trae
   // Folio Factura. Se separa por la Cantidad Entregada del pedido:
-  //   · Entregada = 0      → sin entrega ni factura (revisar cancelación / apartado)
-  //   · Entregada ≥ 0.01   → entregado sin factura (proceso de facturación incompleto)
+  //   · Entregada ≥ 0.01   → A) entregado sin factura (proceso de facturación incompleto)
+  //   · Entregada = 0      → B) sin entrega ni factura (revisar cancelación / apartado)
   // ============================================
   const sinFactByPed = {};
   EMAIL_ROWS.forEach(r => {
@@ -6082,9 +5975,9 @@ function renderEmailBody() {
     if (!sinFactByPed[ped]) sinFactByPed[ped] = {
       ped, cen: String(col(r,'Centro') || '').trim(), org: col(r,'Organizacion de Ventas'),
       clase: col(r,'Clase del Documento'), fecha: col(r,'Fecha de Registro'),
-      cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r), plazo: col(r,'Plazo de Entrega'),
-      status: new Set(), motivos: new Set(), mr: new Set(), conFolio: false,
-      renglones: 0, vend: 0, ent: 0, pend: 0, costo: 0
+      cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r),
+      motivos: new Set(), mr: new Set(), conFolio: false,
+      renglones: 0, vend: 0, ent: 0, pend: 0
     };
     const d = sinFactByPed[ped];
     if (folio) d.conFolio = true;
@@ -6092,16 +5985,12 @@ function renderEmailBody() {
     d.vend += numVal(col(r,'Cantidad Vendida'));
     d.ent += numVal(col(r,'Cantidad Entregada'));
     d.pend += numVal(col(r,'Cantidad Pendiente'));
-    d.costo += numVal(col(r,'Costo de Venta Contable Pendiente'));
-    const st = String(col(r,'Status facturado') || '').trim();
-    if (st) d.status.add(st);
     const mp = String(col(r,'Motivo Pendiente de Picking') || '').trim();
     if (mp) d.motivos.add(mp);
     const mr = String(col(r,'Motivo de Rechazo') || '').trim();
     if (mr) d.mr.add(mr);
   });
-  const pedsSinFact = Object.values(sinFactByPed).filter(d => !d.conFolio)
-    .sort((a, b) => a.cen.localeCompare(b.cen) || String(a.ped).localeCompare(String(b.ped)));
+  const pedsSinFact = Object.values(sinFactByPed).filter(d => !d.conFolio);
   const sinFactEnt0 = pedsSinFact.filter(d => d.ent < 0.01);
   const sinFactEntPos = pedsSinFact.filter(d => d.ent >= 0.01);
 
@@ -6114,22 +6003,8 @@ function renderEmailBody() {
     const t = Date.parse(s);
     return isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
   };
-  // Paleta por centro: [fuerte, claro, más claro]. El mismo centro conserva su color en ambas tablas.
-  const PALETA_CEN = [
-    ['#1F618D', '#D6EAF8', '#EBF5FB'], ['#117A65', '#D1F2EB', '#E8F8F5'], ['#7D3C98', '#E8DAEF', '#F4ECF7'],
-    ['#B9770E', '#FDEBD0', '#FEF5E7'], ['#A93226', '#F5B7B1', '#FDEDEC'], ['#2E4053', '#D5D8DC', '#EAECEE'],
-    ['#196F3D', '#D4EFDF', '#E9F7EF'], ['#6E2C00', '#EDBB99', '#F6DDCC'], ['#1A5276', '#AED6F1', '#D6EAF8'],
-    ['#7B7D7D', '#E5E7E9', '#F2F3F4']
-  ];
-  const cenOrden = [...new Set(pedsSinFact.map(d => d.cen))].sort((a, b) => a.localeCompare(b));
-  const colorCen = cen => PALETA_CEN[Math.max(0, cenOrden.indexOf(cen)) % PALETA_CEN.length];
-
   // Tipo de documento que falta según el número de pedido: 5… = Factura, 6… = Nota de crédito
-  const docFaltante = ped => {
-    const p0 = String(ped || '').trim().charAt(0);
-    return p0 === '6' ? 'Nota de crédito' : p0 === '5' ? 'Factura' : 'Factura';
-  };
-  // Texto según lo que realmente aparece en el listado (si están ambos, se mencionan ambos)
+  const docFaltante = ped => String(ped || '').trim().charAt(0) === '6' ? 'Nota de crédito' : 'Factura';
   const etiquetaDocs = rows => {
     const tipos = new Set(rows.map(x => docFaltante(x.ped)));
     if (tipos.has('Factura') && tipos.has('Nota de crédito')) return 'factura / nota de crédito';
@@ -6139,162 +6014,96 @@ function renderEmailBody() {
     const e = etiquetaDocs(rows);
     return e === 'factura' ? 'la facturación' : e === 'nota de crédito' ? 'la nota de crédito' : 'la facturación / nota de crédito';
   };
+  const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-  const tablaSinFact = (rows, titulo, nota, cHdr, cAlt, cTot) => {
+  // Tabla compacta: agrupada por centro (A→Z) y por fecha de registro (menor a mayor).
+  // Org. y Status se omiten (son iguales en todas las filas); "Falta" va en la línea de acción
+  // y sólo se agrega como columna si en la misma tabla hay facturas y notas de crédito.
+  const tablaSinFact = (rows, letra, titulo, accion, color) => {
     if (rows.length === 0) return '';
-    const sumar = arr => arr.reduce((a, x) => ({ r: a.r + x.renglones, v: a.v + x.vend, e: a.e + x.ent, p: a.p + x.pend, c: a.c + x.costo }), { r: 0, v: 0, e: 0, p: 0, c: 0 });
-    const tot = sumar(rows);
     const n = v => fmt(v) === '0' && v !== 0 ? v.toFixed(2) : fmt(v);
-
-    // Agrupar por centro (A→Z) y, dentro de cada centro, por fecha de registro de menor a mayor
+    const mixto = etiquetaDocs(rows).includes('/');
+    const conMotivo = rows.some(x => x.motivos.size || x.mr.size);
+    const cols = ['Pedido', ...(multiOrg ? ['Org.'] : []), 'Clase', 'Fecha', 'Cliente', 'Vendedor', ...(mixto ? ['Falta'] : []),
+                  'Reng.', 'Vendida', 'Entregada', 'Pendiente', ...(conMotivo ? ['Motivo / Rechazo'] : [])];
+    const idxNum = cols.indexOf('Reng.');
+    const sumar = arr => arr.reduce((a, x) => ({ r: a.r + x.renglones, v: a.v + x.vend, e: a.e + x.ent, p: a.p + x.pend }), { r: 0, v: 0, e: 0, p: 0 });
+    const filaNums = (s, bg, bold) => TD(fmt(s.r), { align: 'center', bg, bold }) + TD(n(s.v), { align: 'center', bg, bold })
+      + TD(n(s.e), { align: 'center', bg, bold }) + TD(n(s.p), { align: 'center', bg, bold })
+      + (conMotivo ? TD('&nbsp;', { bg }) : '');
     const grupos = {};
     rows.forEach(x => { (grupos[x.cen] = grupos[x.cen] || []).push(x); });
+    const varios = Object.keys(grupos).length > 1 || rows.length > 1;
     const cuerpo = Object.keys(grupos).sort((a, b) => a.localeCompare(b)).map(cen => {
       const lista = grupos[cen].slice().sort((a, b) => tsFecha(a.fecha) - tsFecha(b.fecha) || String(a.ped).localeCompare(String(b.ped)));
-      const [cF, cC, cCC] = colorCen(cen);
       const st = sumar(lista);
-      const encabezado = `<tr style="background:${cF};color:#fff;">
-    <td colspan="9" style="padding:6px 8px;color:#fff;background:${cF};font-weight:bold;font-size:9.5pt;">Centro ${escHtml(cen)} · ${fmt(lista.length)} pedido${lista.length === 1 ? '' : 's'}</td>
-    <td style="padding:6px 8px;color:#fff;background:${cF};text-align:center;font-weight:bold;">${fmt(st.r)}</td>
-    <td style="padding:6px 8px;color:#fff;background:${cF};text-align:center;font-weight:bold;">${n(st.v)}</td>
-    <td style="padding:6px 8px;color:#fff;background:${cF};text-align:center;font-weight:bold;">${n(st.e)}</td>
-    <td style="padding:6px 8px;color:#fff;background:${cF};text-align:center;font-weight:bold;">${n(st.p)}</td>
-    <td style="padding:6px 8px;color:#fff;background:${cF};">&nbsp;</td>
-  </tr>`;
+      const enc = `<tr><td colspan="${idxNum}" bgcolor="${C.grp}" style="${FF}font-size:11px;font-weight:bold;color:${C.navy};background-color:${C.grp};padding:3px 5px;${BD}">`
+        + `Centro ${escHtml(cen)} · ${fmt(lista.length)} pedido${lista.length === 1 ? '' : 's'}</td>${filaNums(st, C.grp, true)}</tr>`;
       const filas = lista.map((x, i) => {
-        const motivo = [...x.motivos, ...[...x.mr].map(m => 'MR' + m)].join(' · ') || '—';
-        return `<tr style="background:${i % 2 === 0 ? cC : cCC};">
-    <td style="${tdE}font-weight:bold;color:${cF};border-left:4px solid ${cF};">${escHtml(x.ped)}</td>
-    <td style="${tdE}color:${cF};font-weight:bold;">${escHtml(x.cen)}</td>
-    <td style="${tdE}font-size:9pt;">${escHtml(x.org)}</td>
-    <td style="${tdE}text-align:center;font-size:9pt;">${escHtml(x.clase)}</td>
-    <td style="${tdE}text-align:center;">${escHtml(fmtFechaCorta(x.fecha))}</td>
-    <td style="${tdE}text-align:center;">${escHtml(x.cliente)}</td>
-    <td style="${tdE}font-size:9pt;">${escHtml(x.vendedor)}</td>
-    <td style="${tdE}text-align:center;">${escHtml([...x.status].join(', ') || '—')}</td>
-    <td style="${tdE}text-align:center;font-weight:bold;color:${docFaltante(x.ped) === 'Nota de crédito' ? '#7D3C98' : '#B9770E'};">${docFaltante(x.ped)}</td>
-    <td style="${tdE}text-align:center;">${fmt(x.renglones)}</td>
-    <td style="${tdE}text-align:center;">${n(x.vend)}</td>
-    <td style="${tdE}text-align:center;font-weight:bold;">${n(x.ent)}</td>
-    <td style="${tdE}text-align:center;">${n(x.pend)}</td>
-    <td style="${tdE}font-size:8.5pt;">${escHtml(motivo)}</td>
-  </tr>`;
+        const bg = i % 2 === 0 ? '#FFFFFF' : C.alt;
+        const motivo = [...x.motivos, ...[...x.mr].map(m => 'MR' + m)].join(' · ');
+        const anular = /anular/i.test(motivo);
+        return '<tr>' + TD(escHtml(x.ped), { align: 'left', bg, bold: true, color: color })
+          + (multiOrg ? TD(escHtml(x.org), { align: 'left', bg }) : '')
+          + TD(escHtml(x.clase), { align: 'center', bg }) + TD(escHtml(fmtFechaCorta(x.fecha)), { align: 'center', bg })
+          + TD(escHtml(x.cliente), { align: 'center', bg }) + TD(escHtml(x.vendedor), { align: 'left', bg })
+          + (mixto ? TD(docFaltante(x.ped), { align: 'center', bg, bold: true, color: docFaltante(x.ped) === 'Nota de crédito' ? C.purple : C.amber }) : '')
+          + TD(fmt(x.renglones), { align: 'center', bg }) + TD(n(x.vend), { align: 'center', bg })
+          + TD(n(x.ent), { align: 'center', bg }) + TD(n(x.pend), { align: 'center', bg })
+          + (conMotivo ? TD(escHtml(motivo), { align: 'left', bg, wrap: true, color: anular ? C.red : C.txt }) : '')
+          + '</tr>';
       }).join('');
-      return encabezado + filas;
+      // Con un solo pedido en total no hace falta el encabezado de centro (el centro va en el título)
+      return (varios ? enc : '') + filas;
     }).join('');
-
+    const totRow = varios
+      ? `<tr><td colspan="${idxNum}" bgcolor="${C.tot}" style="${FF}font-size:11px;font-weight:bold;color:${C.txt};background-color:${C.tot};padding:3px 5px;${BD}">Total</td>${filaNums(sumar(rows), C.tot, true)}</tr>`
+      : '';
+    const unCentro = !varios ? ` · ${escHtml(rows[0].cen)}` : '';
     return `
-<p><strong>${titulo} (${fmt(rows.length)} pedidos únicos):</strong></p>
-<table ${tablaE}>
-  <tr style="background:${cHdr};color:#fff;">
-    <th style="${thE}text-align:left;">Número de Pedido</th>
-    <th style="${thE}text-align:left;">Centro</th>
-    <th style="${thE}text-align:left;">Org. Ventas</th>
-    <th style="${thE}">Clase Doc.</th>
-    <th style="${thE}">Fecha Registro</th>
-    <th style="${thE}">Cliente</th>
-    <th style="${thE}text-align:left;">Vendedor</th>
-    <th style="${thE}">Status Fact.</th>
-    <th style="${thE}">Falta</th>
-    <th style="${thE}">Reng.</th>
-    <th style="${thE}">Cant. Vendida</th>
-    <th style="${thE}">Cant. Entregada</th>
-    <th style="${thE}">Cant. Pendiente</th>
-    <th style="${thE}text-align:left;">Motivo / Rechazo</th>
-  </tr>
-  ${cuerpo}
-  <tr style="background:${cTot};border-top:2px solid ${cHdr};">
-    <td colspan="9" style="padding:7px 8px;font-weight:bold;color:${cHdr};text-transform:uppercase;font-size:9pt;">Total pedidos: ${fmt(rows.length)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${fmt(tot.r)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${n(tot.v)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${n(tot.e)}</td>
-    <td style="padding:7px 8px;text-align:center;font-weight:bold;">${n(tot.p)}</td>
-    <td style="padding:7px 8px;">&nbsp;</td>
-  </tr>
-</table>
-<p style="font-size:8.5pt;color:#718096;margin-top:-10px;">${nota}</p>`;
+${H3(`${letra}) ${titulo} — ${fmt(rows.length)} pedido${rows.length === 1 ? '' : 's'}${unCentro}`, color)}
+${NOTE(`<b>Acción:</b> ${accion} Falta: <b>${capital(etiquetaDocs(rows))}</b>.`, '0 0 3px 0')}
+${TBL}
+<tr>${cols.map(c => TH(c, color, ['Pedido', 'Vendedor', 'Org.', 'Motivo / Rechazo'].includes(c) ? 'left' : 'center')).join('')}</tr>
+${cuerpo}
+${totRow}
+</table>`;
   };
 
   let sinFactBlock = '';
   if (pedsSinFact.length > 0) {
-    const eTot = etiquetaDocs(pedsSinFact), ePos = etiquetaDocs(sinFactEntPos), e0 = etiquetaDocs(sinFactEnt0);
+    const ePos = etiquetaDocs(sinFactEntPos), e0 = etiquetaDocs(sinFactEnt0);
     sinFactBlock = `
-<p><strong>Pedidos sin ${eTot} — revisar proceso incompleto de ${procesoDocs(pedsSinFact).replace(/^la /, '')} o cancelaciones (${fmt(pedsSinFact.length)} pedidos):</strong></p>
-${tablaSinFact(sinFactEntPos, `🧾 Con cantidad entregada y sin ${ePos} — proceso incompleto`,
-  `Pedidos con mercancía entregada pero sin ${ePos}: concluir ${procesoDocs(sinFactEntPos)} o, si procede, la cancelación del pedido.`,
-  '#B9770E', '#FEF5E7', '#FAD7A0')}
-${tablaSinFact(sinFactEnt0, `🚫 Sin cantidad entregada y sin ${e0} — revisar cancelación`,
-  `Pedidos sin entrega y sin ${e0}: validar si deben cancelarse o si siguen vigentes.`,
-  '#7B241C', '#F9EBEA', '#E6B0AA')}`;
+${H2(`${secN++}. Pedidos sin ${etiquetaDocs(pedsSinFact)} (${fmt(pedsSinFact.length)})`, C.red)}
+${tablaSinFact(sinFactEntPos, 'A', `Con cantidad entregada y sin ${ePos}`,
+  `concluir ${procesoDocs(sinFactEntPos)} o, si procede, cancelar el pedido.`, C.wine)}
+${tablaSinFact(sinFactEnt0, sinFactEntPos.length ? 'B' : 'A', `Sin cantidad entregada y sin ${e0}`,
+  'validar si deben cancelarse o si siguen vigentes.', C.purple)}`;
   }
 
-  // Párrafo introductorio: sólo menciona las secciones que sí tienen información
-  const introLista = [`la tabla neta de pedidos únicos y renglones, costo de venta y % del total ${orgTotalLabel} por sucursal`];
-  if (solPedBlock) introLista.push('el cumplimiento de Solicitud de Pedido + OC por centro');
-  if (sinCobBlock) introLista.push('los renglones SOBREPEDIDO sin Solicitud de Pedido');
-  if (mr12Block) introLista.push('los pedidos con MR12');
-  if (sinFactBlock) introLista.push(`los pedidos sin ${etiquetaDocs(pedsSinFact)} (con entrega y sin entrega para revisar cancelación)`);
-  if (resumenAvanceHTML) introLista.push('la tabla de avances de renglones concluidos y nuevos de comparación vs la última carga vs la penúltima');
-  const introPartes = introLista.length > 1
-    ? introLista.slice(0, -1).join(', ') + ', así como ' + introLista[introLista.length - 1]
-    : introLista[0];
-
+  // ============================================
+  // ARMADO FINAL
+  // ============================================
+  const compTxt = avance ? ` (carga del <b>${escHtml(compDateB)}</b> vs <b>${escHtml(compDateA)}</b>)` : '';
+  const accionTxt = (mr12Block || sinFactBlock) ? ' y, al final, los pedidos que requieren acción' : '';
   const emailHtml = `
-<p>Buen día Gerentes,</p>
-<p>Les comparto el corte de picking ${orgAlcanceTexto}${compBlock ? compBlock : ''}, agregando ${introPartes}.</p>
-<br>
-<table width="100%" cellpadding="5" cellspacing="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:10pt;border:1px solid #BDC3C7;margin-bottom:16px;">
-  <tr style="background:#1F3864;color:#fff;">
-    <th style="padding:8px 10px;text-align:left;">Indicador (${orgAlcance})</th>
-    <th style="padding:8px 10px;text-align:center;">Valor</th>
-  </tr>
-  <tr style="background:#EBF5FB;">
-    <td style="padding:6px 10px;">Pedidos únicos pendientes</td>
-    <td style="padding:6px 10px;text-align:center;font-weight:bold;">${fmt(totalPedidos)}</td>
-  </tr>
-  <tr style="background:#fff;">
-    <td style="padding:6px 10px;">Renglones totales pendientes</td>
-    <td style="padding:6px 10px;text-align:center;font-weight:bold;">${fmt(totalRenglones)}</td>
-  </tr>
-  <tr style="background:#EBF5FB;">
-    <td style="padding:6px 10px;">Costo de venta pendiente total</td>
-    <td style="padding:6px 10px;text-align:center;font-weight:bold;color:#C55A11;">${fmtM(totalCosto)}</td>
-  </tr>
-</table>
-
-${detalleCentroBlock}
-
-<p><strong>Pedidos únicos, renglones, costo de venta y % del total ${orgTotalLabel} por sucursal:</strong></p>
-<table width="100%" cellpadding="5" cellspacing="0" style="border-collapse:collapse;font-family:Calibri,Arial,sans-serif;font-size:10pt;border:1px solid #BDC3C7;margin-bottom:16px;">
-  <tr style="background:#1F3864;color:#fff;">
-    <th style="padding:8px 10px;text-align:left;">Organización / Sucursal</th>
-    <th style="padding:8px 10px;text-align:center;">Pedidos Únicos</th>
-    <th style="padding:8px 10px;text-align:center;">Renglones</th>
-    <th style="padding:8px 10px;text-align:center;">Costo de Venta</th>
-    <th style="padding:8px 10px;text-align:center;">% del total</th>
-  </tr>
-  ${orgTableRows}
-  ${orgTotalRow}
-</table>
-
-${solPedBlock}
-
-${sinCobBlock}
-
+<div style="max-width:820px;">
+${P('Buen día Gerentes,', '0 0 6px 0')}
+${P(`Les comparto el corte de picking ${orgAlcanceTexto}${compTxt}: resumen por centro${accionTxt}.`, '0 0 10px 0')}
+${kpiBlock}
+${avanceLine}
+${resumenCentroBlock}
 ${mr12Block}
-
-${resumenAvanceHTML ? `<p><strong>Avance de renglones concluidos y nuevos — comparación vs última carga vs penúltima:</strong></p>\n${resumenAvanceHTML}` : ''}
-
-<p>Cada área debe trabajar en los procesos establecidos y cumplir con su parte, ya que el incumplimiento de procesos es causa raíz del problema. Se solicita atención inmediata a los renglones críticos de entrega inmediata y domicilio.</p>
-
 ${sinFactBlock}
-
-<p>Quedo al pendiente de cualquier comentario.</p>
-<br>
-<p>Saludos,<br><strong>Francisco Javier Cerezo Ramos</strong></p>`;
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:14px;"><tr>
+<td bgcolor="#FDF2E9" style="background-color:#FDF2E9;border-left:4px solid ${C.amber};padding:7px 10px;">
+<p style="${FF}font-size:12px;color:${C.txt};margin:0;line-height:17px;">Cada área debe trabajar en los procesos establecidos y cumplir con su parte: el incumplimiento de procesos es la causa raíz del problema. Se solicita <b>atención inmediata</b> a los renglones críticos de entrega inmediata y domicilio.</p>
+</td></tr></table>
+${P('Quedo al pendiente de cualquier comentario.', '12px 0 0 0')}
+${P('Saludos,<br><b>Francisco Javier Cerezo Ramos</b>', '8px 0 0 0')}
+</div>`;
 
   el.innerHTML = emailHtml;
-  // Store plain text version for copying
   window._emailBodyHtml = emailHtml;
 }
 
