@@ -912,7 +912,10 @@
   <!-- SECCIÓN: CUERPO DE CORREO -->
   <div class="section-header" style="margin-top:36px;">
     <div class="section-title">✉️ Cuerpo de Correo — Listo para Enviar a Gerentes</div>
-    <button class="btn-copy" id="btn-copy-email" onclick="copyEmailBody(this)">📋 Copiar correo</button>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <button class="btn-copy" id="btn-copy-email" onclick="copyEmailBody(this)">📋 Copiar correo</button>
+      <button class="btn-copy" id="btn-word-auditoria" onclick="descargarZipAuditoria(this)" title="ZIP con informe general y una carpeta por centro (Word y Excel) para seguimiento de auditoría">📦 Informe auditoría (ZIP)</button>
+    </div>
   </div>
   <div class="chart-card" id="email-body-section" style="background:var(--bg2);border:1px solid var(--border);border-radius:var(--rad);padding:24px 28px;">
     <div style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
@@ -5025,7 +5028,8 @@ function avMarcarRenglones(idxA, idxB) {
       const unico = k + '|' + idx.c[i];
       if (vistos.has(unico)) return;
       vistos.add(unico);
-      out.push({ ped: idx.ped[i], ren: idx.ren[i], cen: idx.cen[idx.c[i]], zap0: idx.z[i] === 1, sigue: otro.has(k) });
+      out.push({ ped: idx.ped[i], ren: idx.ren[i], cen: idx.cen[idx.c[i]], zap0: idx.z[i] === 1, sigue: otro.has(k),
+                 tx: idx.tx && idx.t ? idx.tx[idx.t[i]] : undefined });
     });
     return out;
   };
@@ -5656,15 +5660,430 @@ async function avDescargarPdf(cual, btn) {
 }
 
 // ===== CORREO — CUERPO PARA GERENTES =====
+// ============================================================
+//  REGLAS COMPARTIDAS: CORREO + INFORME WORD DE AUDITORÍA
+// ============================================================
+// Tipo de documento ZAP0 se omite de todos los cálculos del correo y del informe.
+const CLASES_EXCLUIDAS_CORREO = ['ZAP0'];
+function filasCorreo() {
+  return (FILTERED || []).filter(r =>
+    !CLASES_EXCLUIDAS_CORREO.includes(String(col(r,'Clase del Documento') || '').trim().toUpperCase()));
+}
+
+// Transacciones en el orden del informe: ZVA05VTAS, KUMO y cualquier otra al final.
+const TX_ORDEN = ['ZVA05VTAS', 'KUMO ENTREGAS'];
+const txNombre = tx => String(tx || '').trim() || '(Sin transacción)';
+const txCorto = tx => tx === 'KUMO ENTREGAS' ? 'KUMO' : tx;
+const txOrdenar = (a, b) => {
+  const ia = TX_ORDEN.indexOf(a), ib = TX_ORDEN.indexOf(b);
+  return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+};
+
+// Justificación por las reglas del Analizador de Acciones (anzGetAccion):
+// un PEDIDO está JUSTIFICADO cuando todos sus renglones quedan en estado OK para su
+// plazo de entrega (p. ej. SOBREPEDIDO con OC que cubre lo vendido). Si algún renglón
+// queda en ALERTA o INFO (por validar), el pedido es NO JUSTIFICADO.
+// El valor del pedido es su Costo de Venta Contable Pendiente.
+function calcPedidosJustificacion(rows) {
+  const rd = (typeof anzReportDate !== 'undefined' && anzReportDate) ? anzReportDate : new Date();
+  const m = {};
+  rows.forEach(r => {
+    const ped = String(col(r,'Numero de Pedido') || '').trim();
+    if (!ped) return;
+    if (!m[ped]) m[ped] = {
+      ped, tx: txNombre(col(r,'Transaccion')), cen: String(col(r,'Centro') || '').trim(),
+      org: col(r,'Organizacion de Ventas'), fecha: col(r,'Fecha de Registro'),
+      cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r),
+      renglones: 0, ok: 0, costo: 0, reglas: new Set()
+    };
+    const d = m[ped];
+    d.renglones++;
+    d.costo += numVal(col(r,'Costo de Venta Contable Pendiente'));
+    const plazo = col(r,'Plazo de Entrega');
+    const acc = anzGetAccion(plazo, r, rd);
+    if (acc.estado === 'OK') d.ok++;
+    else d.reglas.add(`${String(plazo || 'Sin plazo').trim()}: ${acc.comentario}`);
+  });
+  Object.values(m).forEach(d => { d.justificado = d.renglones > 0 && d.ok === d.renglones; });
+  return m;
+}
+
+// Resumen por transacción: pedidos, justificados / no justificados y su valor.
+function resumenPorTransaccion(pedMap) {
+  const t = {};
+  Object.values(pedMap).forEach(d => {
+    const x = t[d.tx] || (t[d.tx] = { tx: d.tx, peds: 0, j: 0, nj: 0, vj: 0, vnj: 0 });
+    x.peds++;
+    if (d.justificado) { x.j++; x.vj += d.costo; } else { x.nj++; x.vnj += d.costo; }
+  });
+  const filas = Object.values(t).sort((a, b) => txOrdenar(a.tx, b.tx));
+  const tot = filas.reduce((a, x) => ({ peds: a.peds + x.peds, j: a.j + x.j, nj: a.nj + x.nj, vj: a.vj + x.vj, vnj: a.vnj + x.vnj }),
+                           { peds: 0, j: 0, nj: 0, vj: 0, vnj: 0 });
+  return { filas, tot };
+}
+
+// Pedidos sin factura / nota de crédito: ninguno de sus renglones trae Folio Factura.
+// Entregada ≥ 0.01 → proceso incompleto; Entregada = 0 → revisar cancelación.
+function agruparSinFactura(rows) {
+  const m = {};
+  rows.forEach(r => {
+    const ped = String(col(r,'Numero de Pedido') || '').trim();
+    if (!ped) return;
+    const folio = String(colAny(r, ['Folio Factura', 'Folio de Factura', 'Factura', 'Numero de Factura']) || '').trim();
+    if (!m[ped]) m[ped] = {
+      ped, cen: String(col(r,'Centro') || '').trim(), org: col(r,'Organizacion de Ventas'),
+      tx: txNombre(col(r,'Transaccion')), clase: col(r,'Clase del Documento'), fecha: col(r,'Fecha de Registro'),
+      cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r),
+      motivos: new Set(), mr: new Set(), conFolio: false,
+      renglones: 0, vend: 0, ent: 0, pend: 0, costo: 0
+    };
+    const d = m[ped];
+    if (folio) d.conFolio = true;
+    d.renglones++;
+    d.vend += numVal(col(r,'Cantidad Vendida'));
+    d.ent += numVal(col(r,'Cantidad Entregada'));
+    d.pend += numVal(col(r,'Cantidad Pendiente'));
+    d.costo += numVal(col(r,'Costo de Venta Contable Pendiente'));
+    const mp = String(col(r,'Motivo Pendiente de Picking') || '').trim();
+    if (mp) d.motivos.add(mp);
+    const mr = String(col(r,'Motivo de Rechazo') || '').trim();
+    if (mr) d.mr.add(mr);
+  });
+  return Object.values(m).filter(d => !d.conFolio);
+}
+// Documento que falta según el número de pedido: 6… = Nota de crédito, el resto = Factura.
+const docFaltantePedido = ped => String(ped || '').trim().charAt(0) === '6' ? 'Nota de crédito' : 'Factura';
+
+// Pedidos con MR12 (Motivo de Rechazo = 12): renglones y costo de esos renglones.
+function agruparMR12(rows) {
+  const m = {};
+  rows.forEach(r => {
+    const ped = String(col(r,'Numero de Pedido') || '').trim();
+    const motivo = String(col(r,'Motivo de Rechazo') ?? '').trim().toUpperCase().replace(/^MR/, '');
+    if (!ped || motivo === '' || Number(motivo) !== 12) return;
+    if (!m[ped]) m[ped] = {
+      ped, cen: col(r,'Centro') || '(Sin centro)', org: col(r,'Organizacion de Ventas'),
+      tx: txNombre(col(r,'Transaccion')), fecha: col(r,'Fecha de Registro'),
+      cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r), renglones: 0, costo: 0
+    };
+    m[ped].renglones++;
+    m[ped].costo += numVal(col(r,'Costo de Venta Contable Pendiente'));
+  });
+  return Object.values(m);
+}
+
+// ============================================================
+//  INFORME DE SEGUIMIENTO DE AUDITORÍA (Word + Excel, general y por centro)
+//  Llena sólo lo que se puede definir con las reglas del dashboard; lo que
+//  depende de la revisión de auditoría (estatus de cierre) queda en blanco.
+// ============================================================
+// Tipos de cierre que define auditoría al revisar cada documento: van en blanco.
+const AUD_TIPOS_AUDITORIA = [
+  ['ENTREGADO NO SUMINISTRADO', 'error de almacén'],
+  ['ENTREGADO', 'cerrado durante la auditoría'],
+  ['AJUSTE ENTREGADO', 'entregado; requería ajuste para suministrarse y no se realizó'],
+  ['DEVOLUCIÓN SIN SEGUIMIENTO', 'devolución o refacturación no concluida en el sistema'],
+  ['ELIMINADO SE DUPLICÓ PEDIDO', 'pedido duplicado en sistema que no se eliminó'],
+  ['ENTREGADO SIN ENTRADA', 'directo a obra sin entrada ni salida en el sistema'],
+  ['REFACTURACIÓN', 'factura cancelada, entregado no suministrado'],
+  ['ENTREGADO CON ENTRADA SIN SUMINISTRAR', 'directo a obra con entrada, sin salida del sistema']
+];
+
+// Junta todo lo que lleva el informe para un conjunto de renglones (general o un centro).
+function datosAuditoria(rows, centro) {
+  const pedMap = calcPedidosJustificacion(rows);
+  const { filas: txFilas, tot: txTot } = resumenPorTransaccion(pedMap);
+  const sinFact = agruparSinFactura(rows);
+  const mr12 = agruparMR12(rows);
+
+  const centroF = centro || document.getElementById('filter-centro')?.value || '';
+  const orgF = document.getElementById('filter-org')?.value || '';
+  const orgs = [...new Set(rows.map(r => col(r,'Organizacion de Ventas')).filter(Boolean))];
+  const orgU = orgF || (orgs.length === 1 ? orgs[0] : '');
+
+  // Tipos de cierre definidos por reglas (corte actual): se llenan.
+  const filaRegla = grupo => {
+    const porTx = {}; let j = 0, nj = 0, ren = 0, val = 0;
+    grupo.forEach(x => {
+      porTx[x.tx] = (porTx[x.tx] || 0) + 1;
+      ren += x.renglones; val += x.costo;
+      if (pedMap[x.ped] && pedMap[x.ped].justificado) j++; else nj++;
+    });
+    const otros = Object.keys(porTx).filter(t => !TX_ORDEN.includes(t)).reduce((s, t) => s + porTx[t], 0);
+    return { vtas: porTx['ZVA05VTAS'] || 0, kumo: (porTx['KUMO ENTREGAS'] || 0) + otros, total: grupo.length, ren, j, nj, val };
+  };
+  const tiposRegla = [
+    ['MR12 — MOTIVO DE RECHAZO 12', 'renglones con motivo de rechazo 12 pendientes de cerrar', filaRegla(mr12)],
+    ['FALTA FACTURA', 'pedido sin folio de factura (con o sin entrega)', filaRegla(sinFact.filter(x => docFaltantePedido(x.ped) === 'Factura'))],
+    ['FALTA NOTA DE CRÉDITO', 'pedido 6… sin folio de nota de crédito', filaRegla(sinFact.filter(x => docFaltantePedido(x.ped) === 'Nota de crédito'))]
+  ];
+
+  // Avance vs carga anterior, por transacción y a nivel pedido: un pedido de la carga
+  // anterior está cerrado si ninguno de sus renglones sigue en la carga actual.
+  let avanceTx = null, fechaA = '', fechaB = '';
+  const cs = window._lastCompState;
+  if (cs && cs.cA && cs.cB && cs.detalle && (cs.renA || []).some(x => x.tx !== undefined)) {
+    fechaA = fechaCorte(cs.cA).toLocaleDateString('es-MX', { dateStyle: 'medium' });
+    fechaB = fechaCorte(cs.cB).toLocaleDateString('es-MX', { dateStyle: 'medium' });
+    const okA = x => !x.zap0 && (!centroF || x.cen === centroF) && (!orgU || (cs.cA.orgData || {})[x.cen] === orgU);
+    const peds = {};
+    cs.renA.filter(okA).forEach(x => {
+      const p = peds[x.ped] || (peds[x.ped] = { tx: txNombre(x.tx), sigue: false });
+      if (x.sigue) p.sigue = true;
+    });
+    const a = {};
+    Object.values(peds).forEach(p => {
+      const t = a[p.tx] || (a[p.tx] = { folios: 0, cerrados: 0 });
+      t.folios++;
+      if (!p.sigue) t.cerrados++;
+    });
+    if (Object.keys(a).length) avanceTx = a;
+  }
+
+  return {
+    centro, orgU, centroF,
+    alcance: (orgU || 'General') + (centroF ? ' · Centro ' + centroF : ''),
+    txFilas, txTot, tiposRegla, avanceTx, fechaA, fechaB,
+    noJust: Object.values(pedMap).filter(d => !d.justificado).sort((x, y) => y.costo - x.costo)
+  };
+}
+
+// Párrafo de avance: devuelve partes [texto, tipo] para pintarlo en Word (colores) o en Excel (texto).
+function avanceAuditoriaPartes(D) {
+  const N = n => fmt(n);
+  if (!D.avanceTx) {
+    return [['Se trabajaron los pickings pendientes de '], ['ZVA05VTAS', 'b'], [' de '], ['', 'blank'], [' y quedaron '], ['', 'blank'],
+            [' y de '], ['KUMO', 'b'], [' de '], ['', 'blank'], [' y quedaron '], ['', 'blank'], ['; en total, de '], ['', 'blank'],
+            [' se cerraron '], ['', 'blank'], [' y quedaron '], ['', 'blank'], [' pickings pendientes de entregar.']];
+  }
+  const txs = Object.keys(D.avanceTx).sort(txOrdenar);
+  const p = [['Se trabajaron los pickings pendientes ']];
+  txs.forEach((tx, i) => {
+    const a = D.avanceTx[tx];
+    if (i) p.push([' y ']);
+    p.push(['de '], [txCorto(tx), 'b'], [' de '], [N(a.folios), 'rojo'], [' y quedaron '], [N(a.folios - a.cerrados), 'azul']);
+  });
+  const tF = txs.reduce((s, t) => s + D.avanceTx[t].folios, 0), tC = txs.reduce((s, t) => s + D.avanceTx[t].cerrados, 0);
+  p.push(['; en total, de '], [N(tF), 'azul'], [' se cerraron '], [N(tC), 'verde'], [' y quedaron '], [N(tF - tC), 'rojo'],
+         [' pickings pendientes de entregar '], [`(carga del ${D.fechaA} vs ${D.fechaB}).`, 'gris']);
+  return p;
+}
+
+const audMoneda = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const audArchivo = s => String(s || '').replace(/[^A-Za-z0-9_-]+/g, '_');
+
+// ---------- WORD (carta vertical, tablas compactas) ----------
+function htmlWordAuditoria(D) {
+  const N = n => fmt(n);
+  const V = '&nbsp;';
+  const BL = '<span style="color:#999;">________</span>';
+  const B = 'border:1px solid #808080;';
+  const th = (t, extra = '') => `<td style="background:#1F4E79;color:#fff;font-weight:bold;font-size:7.5pt;text-align:center;padding:2px 3px;${B}${extra}">${t}</td>`;
+  const td = (t, extra = '') => `<td style="font-size:8pt;padding:1px 3px;${B}${extra}">${t}</td>`;
+  const tdN = (t, extra = '') => td(t, 'text-align:center;' + extra);
+  const tdR = (t, extra = '') => td(t, 'text-align:right;' + extra);
+  const tit = (t, n) => `<tr><td colspan="${n}" style="background:#BFBFBF;font-weight:bold;font-size:9pt;text-align:center;padding:2px;${B}">${t}</td></tr>`;
+  const TOT = 'background:#BFBFBF;font-weight:bold;';
+  const VERDE = 'background:#92D050;font-weight:bold;';
+  const AMA = 'background:#FFF2CC;';
+  const nota = t => `<p style="font-size:7.5pt;color:#555;margin:2px 0 0 0;">${t}</p>`;
+  const TBL = '<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;">';
+
+  const colores = { rojo: '#C00000', azul: '#1F3864', verde: '#00B050' };
+  const parrafo = avanceAuditoriaPartes(D).map(([t, k]) =>
+    k === 'blank' ? BL : k === 'b' ? `<b>${escHtml(t)}</b>` : k === 'gris' ? `<span style="color:#666;font-size:8.5pt;">${escHtml(t)}</span>`
+      : colores[k] ? `<b style="color:${colores[k]};">${escHtml(t)}</b>` : escHtml(t)).join('');
+
+  const tablaTx = `${TBL}
+${tit('RESUMEN POR TRANSACCIÓN', 9)}
+<tr>${th('Transacción')}${th('Folios')}${th('Justif.')}${th('No<br>justif.')}${th('Cerrados')}${th('Pend. de<br>entregar')}${th('Valor justif.')}${th('Valor no justif.')}${th('Valor total')}</tr>
+${D.txFilas.map(x => `<tr>${td(escHtml(txCorto(x.tx)))}${tdN(N(x.peds))}${tdN(N(x.j))}${tdN(N(x.nj))}${tdN(V)}${tdN(V)}${tdR(audMoneda(x.vj))}${tdR(audMoneda(x.vnj))}${tdR(audMoneda(x.vj + x.vnj))}</tr>`).join('')}
+<tr>${td('Total', TOT)}${tdN(N(D.txTot.peds), TOT)}${tdN(N(D.txTot.j), TOT)}${tdN(N(D.txTot.nj), TOT)}${tdN(V, TOT)}${tdN(V, TOT)}${tdR(audMoneda(D.txTot.vj), VERDE)}${tdR(audMoneda(D.txTot.vnj), VERDE)}${tdR(audMoneda(D.txTot.vj + D.txTot.vnj), VERDE)}</tr>
+</table>
+${nota('Folios = pedidos únicos pendientes en el corte. <b>Justificado</b> = todos sus renglones cumplen la regla del Analizador para su plazo de entrega (estado OK); <b>No justificado</b> = algún renglón en alerta o por validar. Valor = costo de venta contable pendiente. Cerrados y Pend. de entregar los llena auditoría.')}`;
+
+  const tipoCelda = (t, d, bold) => td(`${bold ? `<b>${t}</b>` : t}<br><span style="font-size:6.5pt;color:#555;">${d}</span>`, bold ? AMA : '');
+  const tablaCierre = `${TBL}
+${tit('CERRADOS POR TIPO DE CIERRE', 9)}
+<tr>${th('Tipo de cierre (estatus)', 'width:31%;')}${th('Cerr.<br>ZVA05VTAS')}${th('Cerr.<br>KUMO')}${th('Cerr.<br>total')}${th('Reng.<br>cerrados')}${th('% de<br>cerrados')}${th('Justif.')}${th('No<br>justif.')}${th('Valor')}</tr>
+${AUD_TIPOS_AUDITORIA.map(([t, d]) => `<tr>${tipoCelda(t, d, false)}${tdN(V)}${tdN(V)}${tdN(V)}${tdN(V)}${tdN(V)}${tdN(V)}${tdN(V)}${tdR(V)}</tr>`).join('')}
+${D.tiposRegla.map(([t, d, f]) => `<tr>${tipoCelda(t, d, true)}${tdN(N(f.vtas), AMA)}${tdN(N(f.kumo), AMA)}${tdN(N(f.total), AMA + 'font-weight:bold;')}${tdN(N(f.ren), AMA)}${tdN(V, AMA)}${tdN(N(f.j), AMA)}${tdN(N(f.nj), AMA)}${tdR(f.total ? audMoneda(f.val) : V, AMA)}</tr>`).join('')}
+<tr>${td('Total', TOT + 'text-align:center;')}${tdN(V, TOT).repeat(7)}${tdR(V, VERDE)}</tr>
+</table>
+${nota('Filas en amarillo: calculadas con las reglas del dashboard sobre el corte actual (pedidos que siguen pendientes; KUMO incluye otras transacciones si las hay). Filas en blanco, % y totales: los llena auditoría según el estatus de cierre de cada documento.')}`;
+
+  // Anexo compacto para hoja vertical: datos en dos líneas por celda.
+  const conCentro = !D.centroF;
+  const reglaTxt = d => { const arr = [...d.reglas]; return escHtml(arr.slice(0, 2).join(' · ') + (arr.length > 2 ? ` (+${arr.length - 2})` : '')); };
+  const chico = t => `<br><span style="font-size:6.5pt;color:#555;">${t}</span>`;
+  const anexo = D.noJust.length === 0 ? '<p style="font-size:9pt;">No hay pedidos no justificados en el corte.</p>' : `${TBL}
+<tr>${th('#')}${th('Pedido /<br>Transacción')}${th(conCentro ? 'Centro /<br>Fecha' : 'Fecha')}${th('Cliente /<br>Vendedor')}${th('Reng.')}${th('Valor')}${th('Regla no cumplida', 'width:27%;')}${th('Tipo de<br>cierre', 'width:12%;')}${th('Estatus<br>auditoría', 'width:13%;')}</tr>
+${D.noJust.map((d, i) => `<tr>${tdN(i + 1)}${td(`<b>${escHtml(d.ped)}</b>${chico(escHtml(txCorto(d.tx)))}`)}${tdN(conCentro ? `${escHtml(d.cen)}${chico(escHtml(fmtFechaCorta(d.fecha)))}` : escHtml(fmtFechaCorta(d.fecha)))}${td(`${escHtml(d.cliente)}${chico(escHtml(d.vendedor))}`)}${tdN(N(d.renglones))}${tdR(audMoneda(d.costo))}${td(reglaTxt(d), 'font-size:6.5pt;')}${td(V)}${td(V)}</tr>`).join('')}
+<tr>${td('Total', TOT)}${td(V, TOT).repeat(3)}${tdN(N(D.noJust.reduce((s, d) => s + d.renglones, 0)), TOT)}${tdR(audMoneda(D.noJust.reduce((s, d) => s + d.costo, 0)), TOT)}${td(V, TOT).repeat(3)}</tr>
+</table>`;
+
+  const hoy = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head><meta charset="UTF-8"><meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+<title>Seguimiento de auditoría — Picking</title>
+<!--[if gte mso 9]><xml><w:WordDocument><w:View>Print</w:View><w:Zoom>100</w:Zoom><w:DoNotOptimizeForBrowser/></w:WordDocument></xml><![endif]-->
+<style>
+  @page Section1 { size: 21.59cm 27.94cm; mso-page-orientation: portrait; margin: 1.5cm 1.3cm; }
+  div.Section1 { page: Section1; }
+  body { font-family: Calibri, Arial, sans-serif; font-size: 10pt; color: #222; }
+  h1 { font-size: 14pt; color: #1F3864; margin: 0 0 2px 0; }
+  h2 { font-size: 11pt; color: #1F3864; text-decoration: underline; margin: 12px 0 4px 0; }
+  p { margin: 3px 0; }
+  table { border-collapse: collapse; }
+</style></head>
+<body><div class="Section1">
+<h1>Seguimiento de auditoría — Picking pendiente ${escHtml(D.alcance)}</h1>
+<p style="font-size:8pt;color:#555;">Corte: ${escHtml(CURRENT_FILENAME || 'Archivo cargado')} · Generado el ${escHtml(hoy)} · Sin documentos tipo ZAP0</p>
+<ul style="margin:8px 0 8px 16px;font-size:10pt;"><li>${parrafo}</li></ul>
+${tablaTx}
+<h2>Documentos cerrados</h2>
+<p>De los <b style="color:#1F3864;">${N(D.txTot.peds)}</b> documentos, ${BL} ya están cerrados (${BL}) según su estatus.</p>
+${tablaCierre}
+<h2>Anexo — Pedidos no justificados para seguimiento (${N(D.noJust.length)})</h2>
+<p style="font-size:8pt;color:#555;">Ordenados por valor. Auditoría registra el tipo de cierre y el estatus de cada pedido.</p>
+${anexo}
+</div></body></html>`;
+}
+
+// ---------- EXCEL (mismo informe, hoja vertical) ----------
+function xlsxAuditoria(D) {
+  const borde = { style: 'thin', color: { rgb: '808080' } };
+  const st = (o = {}) => ({
+    font: { name: 'Calibri', sz: o.sz || 9, bold: !!o.b, color: { rgb: o.fc || '000000' } },
+    fill: o.bg ? { fgColor: { rgb: o.bg } } : undefined,
+    alignment: { horizontal: o.h || 'left', vertical: 'center', wrapText: o.wrap !== false },
+    border: o.nb ? {} : { top: borde, bottom: borde, left: borde, right: borde },
+    numFmt: o.nf
+  });
+  const S = (v, o) => ({ v: v ?? '', t: 's', s: st(o) });
+  const Nn = (v, o = {}) => ({ v: +v || 0, t: 'n', z: o.nf || '#,##0', s: st({ h: 'center', nf: o.nf || '#,##0', ...o }) });
+  const M = (v, o = {}) => ({ v: +v || 0, t: 'n', z: '"$"#,##0.00', s: st({ h: 'right', nf: '"$"#,##0.00', ...o }) });
+  const E = (o = {}) => S('', o);          // celda en blanco para auditoría
+  const HD = { b: true, fc: 'FFFFFF', bg: '1F4E79', h: 'center' };
+  const TIT = { b: true, bg: 'BFBFBF', h: 'center', sz: 10 };
+  const TOT = { b: true, bg: 'BFBFBF' };
+  const VER = { b: true, bg: '92D050' };
+  const AMA = { bg: 'FFF2CC' };
+  const LIBRE = { nb: true };
+  const NOTA = { nb: true, sz: 8, fc: '555555' };
+
+  // Hoja 1: Resumen (transacciones + documentos cerrados + tipos de cierre)
+  const aoa = [], merges = [];
+  const fila = cells => { aoa.push(cells); return aoa.length - 1; };
+  const unir = (r, c1, c2) => merges.push({ s: { r, c: c1 }, e: { r, c: c2 } });
+  const ancho = 9;
+  const hoy = new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' });
+  unir(fila([S(`Seguimiento de auditoría — Picking pendiente ${D.alcance}`, { nb: true, b: true, sz: 13, fc: '1F3864' })]), 0, ancho - 1);
+  unir(fila([S(`Corte: ${CURRENT_FILENAME || 'Archivo cargado'} · Generado el ${hoy} · Sin documentos tipo ZAP0`, NOTA)]), 0, ancho - 1);
+  fila([]);
+  const parrafo = avanceAuditoriaPartes(D).map(([t, k]) => k === 'blank' ? '______' : t).join('');
+  const rP = fila([S('• ' + parrafo, { nb: true, sz: 10 })]); unir(rP, 0, ancho - 1);
+  fila([]);
+
+  unir(fila([S('RESUMEN POR TRANSACCIÓN', TIT), ...Array(ancho - 1).fill(S('', TIT))]), 0, ancho - 1);
+  fila(['Transacción', 'Folios', 'Justif.', 'No justif.', 'Cerrados', 'Pend. de entregar', 'Valor justif.', 'Valor no justif.', 'Valor total'].map(t => S(t, HD)));
+  D.txFilas.forEach(x => fila([S(txCorto(x.tx)), Nn(x.peds), Nn(x.j), Nn(x.nj), E(), E(), M(x.vj), M(x.vnj), M(x.vj + x.vnj)]));
+  fila([S('Total', TOT), Nn(D.txTot.peds, TOT), Nn(D.txTot.j, TOT), Nn(D.txTot.nj, TOT), E(TOT), E(TOT),
+        M(D.txTot.vj, VER), M(D.txTot.vnj, VER), M(D.txTot.vj + D.txTot.vnj, VER)]);
+  unir(fila([S('Folios = pedidos únicos pendientes en el corte. Justificado = todos sus renglones cumplen la regla del Analizador para su plazo de entrega (estado OK); No justificado = algún renglón en alerta o por validar. Cerrados y Pend. de entregar los llena auditoría.', NOTA)]), 0, ancho - 1);
+  fila([]);
+
+  unir(fila([S('Documentos cerrados', { nb: true, b: true, sz: 11, fc: '1F3864' })]), 0, ancho - 1);
+  unir(fila([S(`De los ${fmt(D.txTot.peds)} documentos, ______ ya están cerrados ($______) según su estatus.`, { nb: true, sz: 10 })]), 0, ancho - 1);
+  fila([]);
+
+  unir(fila([S('CERRADOS POR TIPO DE CIERRE', TIT), ...Array(ancho - 1).fill(S('', TIT))]), 0, ancho - 1);
+  fila(['Tipo de cierre (estatus)', 'Cerrados ZVA05VTAS', 'Cerrados KUMO', 'Cerrados total', 'Renglones cerrados', '% de cerrados', 'Justif.', 'No justif.', 'Valor'].map(t => S(t, HD)));
+  AUD_TIPOS_AUDITORIA.forEach(([t, d]) => fila([S(`${t} (${d})`), E(), E(), E(), E(), E(), E(), E(), E()]));
+  D.tiposRegla.forEach(([t, d, f]) => fila([S(`${t} (${d})`, { ...AMA, b: true }), Nn(f.vtas, AMA), Nn(f.kumo, AMA), Nn(f.total, { ...AMA, b: true }),
+    Nn(f.ren, AMA), E(AMA), Nn(f.j, AMA), Nn(f.nj, AMA), f.total ? M(f.val, AMA) : E(AMA)]));
+  fila([S('Total', { ...TOT, h: 'center' }), E(TOT), E(TOT), E(TOT), E(TOT), E(TOT), E(TOT), E(TOT), E(VER)]);
+  unir(fila([S('Filas en amarillo: calculadas con las reglas del dashboard sobre el corte actual (pedidos que siguen pendientes). Filas en blanco, % y totales: los llena auditoría según el estatus de cierre de cada documento.', NOTA)]), 0, ancho - 1);
+
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  ws['!merges'] = merges;
+  ws['!cols'] = [{ wch: 38 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 10 }, { wch: 14 }, { wch: 14 }, { wch: 15 }];
+  ws['!rows'] = aoa.map((r, i) => i === rP ? { hpt: 42 } : undefined);
+  ws['!margins'] = { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+  ws['!pageSetup'] = { orientation: 'portrait', paperSize: 1, fitToWidth: 1, fitToHeight: 0 };
+
+  // Hoja 2: anexo de pedidos no justificados (columnas completas para filtrar)
+  const conCentro = !D.centroF;
+  const hdr = ['#', 'Pedido', 'Transacción', ...(conCentro ? ['Centro'] : []), 'Fecha', 'Cliente', 'Vendedor', 'Reng.', 'Valor', 'Regla no cumplida (Analizador)', 'Tipo de cierre', 'Estatus / comentario auditoría'];
+  const aoa2 = [hdr.map(t => S(t, HD))];
+  D.noJust.forEach((d, i) => aoa2.push([Nn(i + 1), S(d.ped, { b: true }), S(txCorto(d.tx), { h: 'center' }), ...(conCentro ? [S(d.cen, { h: 'center' })] : []),
+    S(fmtFechaCorta(d.fecha), { h: 'center' }), S(String(d.cliente ?? ''), { h: 'center' }), S(d.vendedor), Nn(d.renglones), M(d.costo),
+    S([...d.reglas].join(' · '), { sz: 8 }), E(), E()]));
+  if (D.noJust.length) aoa2.push([S('Total', TOT), ...Array(conCentro ? 6 : 5).fill(E(TOT)),
+    Nn(D.noJust.reduce((s, d) => s + d.renglones, 0), TOT), M(D.noJust.reduce((s, d) => s + d.costo, 0), TOT), E(TOT), E(TOT), E(TOT)]);
+  const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+  ws2['!cols'] = [{ wch: 4 }, { wch: 11 }, { wch: 11 }, ...(conCentro ? [{ wch: 7 }] : []), { wch: 10 }, { wch: 9 }, { wch: 20 }, { wch: 6 }, { wch: 13 }, { wch: 45 }, { wch: 16 }, { wch: 24 }];
+  ws2['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: Math.max(0, aoa2.length - 1), c: hdr.length - 1 } }) };
+  ws2['!margins'] = ws['!margins'];
+  ws2['!pageSetup'] = { orientation: 'portrait', paperSize: 1, fitToWidth: 1, fitToHeight: 0 };
+
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Resumen');
+  XLSX.utils.book_append_sheet(wb, ws2, 'No justificados');
+  return wb;
+}
+
+// ---------- ZIP: informe general + una carpeta por centro (Word y Excel) ----------
+async function descargarZipAuditoria(btn) {
+  if (!FILTERED || FILTERED.length === 0) { showToast('⚠️ Carga primero un Excel'); return; }
+  const rows = filasCorreo();
+  if (rows.length === 0) { showToast('⚠️ Sin renglones: todos son tipo de documento ZAP0'); return; }
+  const txtBtn = btn ? btn.innerHTML : '';
+  const estado = t => { if (btn) btn.innerHTML = t; return new Promise(r => setTimeout(r, 10)); };
+  if (btn) btn.disabled = true;
+  try {
+    const zip = new JSZip();
+    const fecha = new Date().toISOString().slice(0, 10);
+    const agregar = (carpeta, nombre, D) => {
+      zip.file(`${carpeta}/${nombre}.doc`, '﻿' + htmlWordAuditoria(D));
+      zip.file(`${carpeta}/${nombre}.xlsx`, XLSX.write(xlsxAuditoria(D), { bookType: 'xlsx', type: 'array' }));
+    };
+
+    await estado('⏳ General...');
+    const DG = datosAuditoria(rows, '');
+    const base = `Seguimiento_Auditoria_${audArchivo(DG.orgU || 'General')}`;
+    agregar('00_General', `${base}_General_${fecha}`, DG);
+
+    const porCentro = {};
+    rows.forEach(r => { const c = String(col(r,'Centro') || '(Sin centro)').trim(); (porCentro[c] = porCentro[c] || []).push(r); });
+    const centros = Object.keys(porCentro).sort((a, b) => a.localeCompare(b));
+    for (const c of centros) {
+      await estado(`⏳ ${escHtml(c)}...`);
+      agregar(audArchivo(c), `${base}_${audArchivo(c)}_${fecha}`, datosAuditoria(porCentro[c], c));
+    }
+
+    await estado('⏳ Comprimiendo...');
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${base}_${fecha}.zip`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    showToast(`✅ ZIP de auditoría: general + ${centros.length} centro${centros.length === 1 ? '' : 's'} (Word y Excel)`);
+  } catch (e) {
+    console.error(e);
+    showToast('⚠️ No se pudo generar el ZIP: ' + e.message);
+  }
+  if (btn) { btn.disabled = false; btn.innerHTML = txtBtn; }
+}
+
 function renderEmailBody() {
   const el = document.getElementById('email-preview');
   if (!el || !FILTERED || FILTERED.length === 0) return;
 
   // Tipo de documento ZAP0 se omite de TODOS los cálculos y tablas del correo
   // (los filtros de Org. y Centro del dashboard se siguen respetando).
-  const CLASES_EXCLUIDAS_CORREO = ['ZAP0'];
-  const EMAIL_ROWS = FILTERED.filter(r =>
-    !CLASES_EXCLUIDAS_CORREO.includes(String(col(r,'Clase del Documento') || '').trim().toUpperCase()));
+  const EMAIL_ROWS = filasCorreo();
   if (EMAIL_ROWS.length === 0) {
     el.innerHTML = '<span style="color:#aaa;font-size:12px;">Sin renglones para el correo: todos los renglones del filtro actual son tipo de documento ZAP0.</span>';
     window._emailBodyHtml = el.innerHTML;
@@ -5937,6 +6356,27 @@ ${NOTE(notasCentro.join(' '), '3px 0 0 0')}`;
     : '';
 
   // ============================================
+  // PEDIDOS POR TRANSACCIÓN (ZVA05VTAS / KUMO): justificados vs no justificados
+  // Justificado = todos los renglones del pedido en estado OK según las reglas del Analizador.
+  // ============================================
+  const { filas: txFilas, tot: txTot } = resumenPorTransaccion(calcPedidosJustificacion(EMAIL_ROWS));
+  let txBlock = '';
+  if (txFilas.length > 0) {
+    const fila = (lbl, x, bg, bold) => `<tr>${TD(lbl, { align: 'left', bg, bold: true })}${TD(fmt(x.peds), { bg, bold })}`
+      + `${TD(fmt(x.j), { bg, bold, color: C.green })}${TD(fmt(x.nj), { bg, bold, color: x.nj ? C.red : C.txt })}`
+      + `${TD(fmtK(x.vj), { bg, bold })}${TD(fmtK(x.vnj), { bg, bold, color: x.vnj ? C.red : C.txt })}${TD(fmtK(x.vj + x.vnj), { bg, bold: true })}</tr>`;
+    txBlock = `
+<p style="${FF}font-size:12px;font-weight:bold;color:${C.navy};margin:12px 0 3px 0;">Pedidos por transacción</p>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;mso-table-lspace:0pt;mso-table-rspace:0pt;">
+<tr>${TH('', C.navy, 'left')}${TH('Pedidos', C.navy, 'center', 3)}${TH('Costo de venta', C.navy, 'center', 3)}</tr>
+<tr>${TH('Transacción', C.navy, 'left')}${TH('Total')}${TH('Justif.', C.green)}${TH('No justif.', C.red)}${TH('Justif.', C.green)}${TH('No justif.', C.red)}${TH('Total')}</tr>
+${txFilas.map((x, i) => fila(escHtml(txCorto(x.tx)), x, i % 2 === 0 ? '#FFFFFF' : C.alt, false)).join('')}
+${txFilas.length > 1 ? fila('Total', txTot, C.tot, true) : ''}
+</table>
+${NOTE('Justificado = todos los renglones del pedido cumplen la regla del Analizador para su plazo de entrega (estado OK); no justificado = algún renglón en alerta o por validar.', '3px 0 0 0')}`;
+  }
+
+  // ============================================
   // PEDIDOS MR12 (se oculta si no hay)
   // ============================================
   let secN = 2;
@@ -5967,30 +6407,7 @@ ${mr12Rows.map((x, i) => {
   //   · Entregada ≥ 0.01   → A) entregado sin factura (proceso de facturación incompleto)
   //   · Entregada = 0      → B) sin entrega ni factura (revisar cancelación / apartado)
   // ============================================
-  const sinFactByPed = {};
-  EMAIL_ROWS.forEach(r => {
-    const ped = String(col(r,'Numero de Pedido') || '').trim();
-    if (!ped) return;
-    const folio = String(colAny(r, ['Folio Factura', 'Folio de Factura', 'Factura', 'Numero de Factura']) || '').trim();
-    if (!sinFactByPed[ped]) sinFactByPed[ped] = {
-      ped, cen: String(col(r,'Centro') || '').trim(), org: col(r,'Organizacion de Ventas'),
-      clase: col(r,'Clase del Documento'), fecha: col(r,'Fecha de Registro'),
-      cliente: col(r,'Numero del Cliente'), vendedor: getVendedor(r),
-      motivos: new Set(), mr: new Set(), conFolio: false,
-      renglones: 0, vend: 0, ent: 0, pend: 0
-    };
-    const d = sinFactByPed[ped];
-    if (folio) d.conFolio = true;
-    d.renglones++;
-    d.vend += numVal(col(r,'Cantidad Vendida'));
-    d.ent += numVal(col(r,'Cantidad Entregada'));
-    d.pend += numVal(col(r,'Cantidad Pendiente'));
-    const mp = String(col(r,'Motivo Pendiente de Picking') || '').trim();
-    if (mp) d.motivos.add(mp);
-    const mr = String(col(r,'Motivo de Rechazo') || '').trim();
-    if (mr) d.mr.add(mr);
-  });
-  const pedsSinFact = Object.values(sinFactByPed).filter(d => !d.conFolio);
+  const pedsSinFact = agruparSinFactura(EMAIL_ROWS);
   const sinFactEnt0 = pedsSinFact.filter(d => d.ent < 0.01);
   const sinFactEntPos = pedsSinFact.filter(d => d.ent >= 0.01);
 
@@ -6004,7 +6421,7 @@ ${mr12Rows.map((x, i) => {
     return isNaN(t) ? Number.MAX_SAFE_INTEGER : t;
   };
   // Tipo de documento que falta según el número de pedido: 5… = Factura, 6… = Nota de crédito
-  const docFaltante = ped => String(ped || '').trim().charAt(0) === '6' ? 'Nota de crédito' : 'Factura';
+  const docFaltante = docFaltantePedido;
   const etiquetaDocs = rows => {
     const tipos = new Set(rows.map(x => docFaltante(x.ped)));
     if (tipos.has('Factura') && tipos.has('Nota de crédito')) return 'factura / nota de crédito';
@@ -6092,6 +6509,7 @@ ${P('Buen día Gerentes,', '0 0 6px 0')}
 ${P(`Les comparto el corte de picking ${orgAlcanceTexto}${compTxt}: resumen por centro${accionTxt}.`, '0 0 10px 0')}
 ${kpiBlock}
 ${avanceLine}
+${txBlock}
 ${resumenCentroBlock}
 ${mr12Block}
 ${sinFactBlock}
@@ -7286,4 +7704,4 @@ window.addEventListener('DOMContentLoaded', async () => {
 });
 </script>
 </body>
-</html>
+</html>html>
