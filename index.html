@@ -413,6 +413,56 @@
   #login-form button:active{transform:translateY(1px);box-shadow:0 5px 15px rgba(41,121,255,.3);}
   #login-form button:disabled{opacity:.6;cursor:wait;transform:none;}
   #login-error{min-height:18px;text-align:center;font-size:12.5px;color:#ff6b6b;margin-top:-6px;margin-bottom:10px;}
+
+  /* ===== BARRA SUPERIOR FIJA ===== */
+  .header, .top-bar, .tabs-nav { position: sticky; top: 0; }
+  .header { z-index: 103; padding: 9px 28px; }
+  .top-bar { z-index: 102; padding: 7px 28px; }
+  .tabs-nav { z-index: 101; flex-wrap: wrap; box-shadow: 0 4px 10px rgba(30,33,48,0.07); }
+  .tab-btn { padding: 10px 18px; }
+  /* En pantallas chicas solo quedan fijos filtros y pestañas, para no tapar el contenido */
+  @media (max-width: 800px), (max-height: 520px) {
+    .header { position: static; flex-wrap: wrap; gap: 8px; }
+    .header, .top-bar, .tabs-nav { padding-left: 12px; padding-right: 12px; }
+    .tab-btn { padding: 8px 9px; font-size: 12px; }
+  }
+
+  /* ===== SELECTOR DE ESTILO DE GRÁFICAS ===== */
+  .estilo-sel { margin-left: auto; display: flex; align-items: center; gap: 5px; padding: 5px 0; flex-wrap: wrap; }
+  .estilo-sel > span { font-size: 12px; color: var(--text2); margin-right: 3px; }
+  .estilo-sel button { display: flex; align-items: center; gap: 6px; background: #fff; border: 1px solid var(--border); border-radius: 7px; padding: 5px 10px; font: 600 12px 'Segoe UI', system-ui, sans-serif; color: var(--text2); cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+  .estilo-sel button:hover { border-color: var(--accent); }
+  .estilo-sel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .estilo-sel button[aria-pressed=true] { border-color: var(--accent); background: rgba(224,92,0,0.08); color: #a84400; }
+  .estilo-sel i { width: 18px; height: 11px; border: 1.5px solid #e05c00; }
+  .estilo-sel [data-estilo=relieve] i { background: #e05c00; border-color: #7f3f18; border-radius: 3px; box-shadow: 2px 2px 0 rgba(30,33,48,0.24); }
+  .estilo-sel [data-estilo=degradado] i { background: linear-gradient(90deg, #f3c09f, #e05c00); border-radius: 3px; box-shadow: 0 2px 4px rgba(224,92,0,0.4); }
+  .estilo-sel [data-estilo=trama] i { background: repeating-linear-gradient(135deg, #e05c00 0 2px, #f7d1b8 2px 4px); }
+  .estilo-sel [data-estilo=contorno] i { background: #f9dfcc; border-radius: 6px; }
+
+  /* ===== GRÁFICAS COMPACTAS ===== */
+  .charts-2col, .charts-3col, .comp-chart-row { gap: 14px; }
+  .charts-2col > *, .comp-chart-row > * { min-width: 0; }
+  .chart-card { padding: 12px 14px; border-color: var(--border2); box-shadow: 0 2px 6px rgba(30,33,48,0.08); }
+  .chart-card h3 { font-size: 12px; letter-spacing: 0.4px; margin-bottom: 8px; }
+
+  /* Barras del Analizador: mismo estilo que las gráficas */
+  .anz-bar-track { height: 14px; overflow: visible; border-radius: 4px; }
+  .anz-bar-fill { --c: var(--accent3); border: 1.5px solid var(--c); border-radius: 4px; transform-origin: left; animation: gkCrecer 0.65s cubic-bezier(0.22,0.8,0.36,1) both; }
+  .anz-bar-fill[style="width:0%"] { display: none; }
+  .anz-bar-fill.anz-red { --c: var(--danger); }
+  .anz-bar-fill.anz-green { --c: var(--success); }
+  .anz-bar-fill.anz-yellow { --c: var(--warn); }
+  .anz-bar-fill.anz-gray { --c: var(--text3); }
+  .anz-bar-row:nth-child(2) .anz-bar-fill { animation-delay: 0.04s; }
+  .anz-bar-row:nth-child(3) .anz-bar-fill { animation-delay: 0.08s; }
+  .anz-bar-row:nth-child(n+4) .anz-bar-fill { animation-delay: 0.12s; }
+  body[data-estilo=relieve] .anz-bar-fill { background: var(--c); border-color: rgba(30,33,48,0.55); box-shadow: 3px 3px 0 rgba(30,33,48,0.2); }
+  body[data-estilo=degradado] .anz-bar-fill { background: linear-gradient(90deg, rgba(255,255,255,0.62), rgba(255,255,255,0)) var(--c); border-width: 1px; box-shadow: 0 3px 6px rgba(30,33,48,0.28); }
+  body[data-estilo=trama] .anz-bar-fill { background: repeating-linear-gradient(135deg, transparent 0 2px, rgba(255,255,255,0.75) 2px 5px) var(--c); border-radius: 2px; box-shadow: 2px 2px 0 rgba(30,33,48,0.16); }
+  body[data-estilo=contorno] .anz-bar-fill { background: linear-gradient(rgba(255,255,255,0.8), rgba(255,255,255,0.8)) var(--c); border-width: 2px; border-radius: 8px; box-shadow: 0 2px 5px rgba(30,33,48,0.2); }
+  @keyframes gkCrecer { from { transform: scaleX(0); } }
+  @media (prefers-reduced-motion: reduce) { .anz-bar-fill { animation: none; } }
 </style>
 </head>
 <body>
@@ -606,7 +656,7 @@
   <span style="color:var(--text2);font-size:14px;">Procesando datos...</span>
 </div>
 
-<div class="header">
+<div class="header" id="app-header">
   <div class="header-title">
     <div class="header-logo">GK</div>
     <div>
@@ -660,6 +710,13 @@
   <button class="tab-btn" id="tab-btn-dashboard" onclick="switchTab('dashboard-tab')">📊 Dashboard</button>
   <button class="tab-btn" id="tab-btn-historial" onclick="switchTab('historial-tab')">🗂️ Historial de Cargas</button>
   <button class="tab-btn" id="tab-btn-comparacion" onclick="switchTab('comparacion-tab')">📈 Comparación</button>
+  <div class="estilo-sel" id="estilo-sel" role="group" aria-label="Estilo de gráficas">
+    <span>Gráficas:</span>
+    <button type="button" data-estilo="relieve" aria-pressed="false" onclick="setEstiloGraficas('relieve')"><i></i>Relieve</button>
+    <button type="button" data-estilo="degradado" aria-pressed="false" onclick="setEstiloGraficas('degradado')"><i></i>Degradado</button>
+    <button type="button" data-estilo="trama" aria-pressed="false" onclick="setEstiloGraficas('trama')"><i></i>Trama</button>
+    <button type="button" data-estilo="contorno" aria-pressed="false" onclick="setEstiloGraficas('contorno')"><i></i>Contorno</button>
+  </div>
 </div>
 
 
@@ -841,9 +898,9 @@
     </div>
     <div class="chart-card">
       <h3>Distribución renglones por tipo de transacción</h3>
-      <div style="position:relative;height:240px;margin-bottom:16px;"><canvas id="chartDonut" role="img" aria-label="Distribucion por transaccion"></canvas></div>
+      <div style="position:relative;height:150px;margin-bottom:8px;"><canvas id="chartDonut" role="img" aria-label="Distribucion por transaccion"></canvas></div>
       <h3 style="margin-top:8px;">Pedidos únicos por organización de ventas</h3>
-      <div style="position:relative;height:160px;"><canvas id="chartOrgBar" role="img" aria-label="Pedidos por org ventas"></canvas></div>
+      <div style="position:relative;height:150px;"><canvas id="chartOrgBar" role="img" aria-label="Pedidos por org ventas"></canvas></div>
     </div>
   </div>
 
@@ -1086,7 +1143,7 @@
           <button class="sucursal-report-btn av-pdf" onclick="avDescargarPdf('tendencia', this)">📄 Descargar PDF</button>
         </div>
         <div id="comp-tendencia-msg"></div>
-        <div id="comp-avance-chart-box" style="display:none;position:relative;height:320px;margin-bottom:18px;"><canvas id="compChartAvance"></canvas></div>
+        <div id="comp-avance-chart-box" style="display:none;position:relative;height:250px;margin-bottom:14px;"><canvas id="compChartAvance"></canvas></div>
         <div id="comp-tendencia-tablas"></div>
       </div>
 
@@ -1637,6 +1694,7 @@ function captureChartsForExport() {
           chartObj.options.plugins.legend.labels._orig = '#64748b';
           chartObj.options.plugins.legend.labels.color = '#333333';
         }
+        chartObj.stop(); // por si la animación de entrada sigue corriendo
         chartObj.update('none'); // redraw without animation
       } catch(e) {}
     }
@@ -2118,6 +2176,8 @@ function populateFilters() {
   const centros = [...new Set(RAW.map(r => col(r,'Centro')))].filter(Boolean).sort();
   const oSelect = document.getElementById('filter-org');
   const cSelect = document.getElementById('filter-centro');
+  // Dejar solo la opción "Todas/Todos" para no repetir las de la carga anterior
+  [oSelect, cSelect].forEach(s => { s.length = 1; s.value = ''; });
   orgs.forEach(o => { const opt = new Option(o, o); oSelect.appendChild(opt); });
   centros.forEach(c => { const opt = new Option(c, c); cSelect.appendChild(opt); });
 }
@@ -2226,22 +2286,262 @@ function renderOrgCards() {
   document.getElementById('org-grid').innerHTML = html;
 }
 
+// ============================================================
+//  ESTILO DE GRÁFICAS — 4 opciones intercambiables
+//  Ideas tomadas de: Chart.js (samples/animations/delay), patternomaly (tramas)
+//  y chartjs-plugin-gradient (degradados). Todo va aquí dentro, sin librerías nuevas.
+// ============================================================
+const GK_ESTILOS = {
+  relieve:   { radio: 4, borde: 1.5, sombra: { dx: 3, dy: 3, blur: 0, color: () => 'rgba(30,33,48,0.24)' } },
+  degradado: { radio: 5, borde: 1,   sombra: { dx: 0, dy: 3, blur: 7, color: c => gkMezcla(c, '#1e2130', 0.35, 0.45) } },
+  trama:     { radio: 2, borde: 1.5, sombra: { dx: 2, dy: 2, blur: 0, color: () => 'rgba(30,33,48,0.16)' } },
+  contorno:  { radio: 8, borde: 2,   sombra: { dx: 0, dy: 2, blur: 5, color: c => gkMezcla(c, '#1e2130', 0.2, 0.35) } }
+};
+const GK_COLOR = { pedidos: '#2563eb', costo: '#e05c00', kumo: '#0284c7', vtas: '#7c3aed' };
+let GK_ESTILO = 'relieve';
+try { const g = localStorage.getItem('gk_estilo_graficas'); if (GK_ESTILOS[g]) GK_ESTILO = g; } catch (e) {}
+
+// Mezcla dos colores hex; t = proporción del segundo
+function gkMezcla(a, b, t, alfa = 1) {
+  const n = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const x = n(a), y = n(b);
+  return `rgba(${x.map((v, i) => Math.round(v + (y[i] - v) * t)).join(',')},${alfa})`;
+}
+
+const _gkTramas = {};
+function gkTrama(color, tipo) {
+  const k = color + (tipo % 5);
+  if (_gkTramas[k]) return _gkTramas[k];
+  const c = document.createElement('canvas'); c.width = c.height = 16;
+  const x = c.getContext('2d');
+  x.fillStyle = gkMezcla(color, '#ffffff', 0.72); x.fillRect(0, 0, 16, 16);
+  x.strokeStyle = x.fillStyle = color; x.lineWidth = 4;
+  const linea = (...p) => { x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[2], p[3]); x.stroke(); };
+  const diagonal = () => { linea(-4, 4, 4, -4); linea(-4, 20, 20, -4); linea(12, 20, 20, 12); };
+  const inversa = () => { linea(-4, 12, 4, 20); linea(-4, -4, 20, 20); linea(12, -4, 20, 4); };
+  [diagonal,
+   () => { x.beginPath(); x.arc(8, 8, 4, 0, 7); x.fill(); },
+   inversa,
+   () => linea(8, 0, 8, 16),
+   () => { x.lineWidth = 2.5; diagonal(); inversa(); }][tipo % 5]();
+  const p = x.createPattern(c, 'repeat');
+  p.setTransform(new DOMMatrix().scale(0.5)); // se dibuja al doble para que salga nítida
+  return (_gkTramas[k] = p);
+}
+
+// Propiedades de un dataset según el estilo activo (se recalculan al cambiar de estilo)
+function gkRelleno(color, i = 0) {
+  return GK_ESTILO === 'trama' ? gkTrama(color, i)
+    : GK_ESTILO === 'contorno' ? gkMezcla(color, '#ffffff', 0.8) : color;
+}
+function gkBorde(color) { return GK_ESTILO === 'relieve' ? gkMezcla(color, '#1e2130', 0.5) : color; }
+function gkBarra(color, i = 0, apilada = false) {
+  return {
+    gkColor: color,
+    backgroundColor: () => gkRelleno(color, i),
+    borderColor: () => gkBorde(color),
+    borderWidth: () => apilada ? Math.min(1.5, GK_ESTILOS[GK_ESTILO].borde) : GK_ESTILOS[GK_ESTILO].borde,
+    borderRadius: () => apilada ? 2 : GK_ESTILOS[GK_ESTILO].radio,
+    borderSkipped: false, maxBarThickness: 18, barPercentage: 0.8, categoryPercentage: 0.86
+  };
+}
+
+// Alto de la gráfica según sus renglones: compacta con 20 centros y también con 1
+function gkAlto(canvasId, renglones, px, extra, minimo = 96) {
+  document.getElementById(canvasId).parentElement.style.height = Math.max(minimo, renglones * px + extra) + 'px';
+}
+
+// Rectángulos visibles de cada barra; las apiladas se unen en uno solo por renglón
+function gkCaja(el) {
+  const { x, y, base, width, height } = el.getProps(['x', 'y', 'base', 'width', 'height']);
+  return el.horizontal
+    ? { x0: Math.min(base, x), x1: Math.max(base, x), y0: y - height / 2, y1: y + height / 2 }
+    : { x0: x - width / 2, x1: x + width / 2, y0: Math.min(base, y), y1: Math.max(base, y) };
+}
+function gkApilada(chart) { return Object.values(chart.options.scales || {}).some(s => s.stacked); }
+function gkCajas(chart) {
+  const cajas = [], porIndice = {}, apilada = gkApilada(chart);
+  chart.getSortedVisibleDatasetMetas().forEach(meta => {
+    if (meta.type !== 'bar') return;
+    const ds = chart.data.datasets[meta.index];
+    meta.data.forEach((el, i) => {
+      const valor = Number(ds.data[i]) || 0;
+      if (!valor) return;
+      const c = Object.assign(gkCaja(el), { valor, color: ds.gkColor || GK_COLOR.kumo, horizontal: el.horizontal });
+      const u = apilada && porIndice[i];
+      if (u) {
+        u.x0 = Math.min(u.x0, c.x0); u.x1 = Math.max(u.x1, c.x1);
+        u.y0 = Math.min(u.y0, c.y0); u.y1 = Math.max(u.y1, c.y1); u.valor += valor;
+      } else { porIndice[i] = c; cajas.push(c); }
+    });
+  });
+  return cajas;
+}
+function gkRuta(ctx, c, r, m = 0) {
+  const w = c.x1 - c.x0 - 2 * m, h = c.y1 - c.y0 - 2 * m;
+  ctx.beginPath();
+  if (w > 0 && h > 0) ctx.roundRect(c.x0 + m, c.y0 + m, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+}
+function gkRutaArco(ctx, el) {
+  const a = el.getProps(['x', 'y', 'startAngle', 'endAngle', 'innerRadius', 'outerRadius']);
+  ctx.beginPath();
+  ctx.arc(a.x, a.y, Math.max(0, a.outerRadius), a.startAngle, a.endAngle);
+  ctx.arc(a.x, a.y, Math.max(0, a.innerRadius), a.endAngle, a.startAngle, true);
+  ctx.closePath();
+  return a;
+}
+
+const gkPluginSombra = {
+  id: 'gkSombra',
+  beforeDatasetsDraw(chart) {
+    const ctx = chart.ctx, e = GK_ESTILOS[GK_ESTILO], s = e.sombra, dpr = chart.currentDevicePixelRatio;
+    const radio = gkApilada(chart) ? 2 : e.radio;
+    ctx.save();
+    ctx.fillStyle = '#fff';
+    ctx.shadowBlur = s.blur * dpr; ctx.shadowOffsetX = s.dx * dpr; ctx.shadowOffsetY = s.dy * dpr;
+    gkCajas(chart).forEach(c => { ctx.shadowColor = s.color(c.color); gkRuta(ctx, c, radio); ctx.fill(); });
+    if (chart.config.type === 'doughnut') chart.getDatasetMeta(0).data.forEach((el, i) => {
+      ctx.shadowColor = s.color(chart.data.datasets[0].gkColores[i]);
+      gkRutaArco(ctx, el); ctx.fill();
+    });
+    ctx.restore();
+  },
+  beforeDatasetDraw(chart, { meta }) {
+    if (meta.type !== 'line') return;
+    const ctx = chart.ctx, s = GK_ESTILOS[GK_ESTILO].sombra, dpr = chart.currentDevicePixelRatio;
+    ctx.save();
+    ctx.shadowColor = s.color(chart.data.datasets[meta.index].gkColor || GK_COLOR.kumo);
+    ctx.shadowBlur = s.blur * dpr; ctx.shadowOffsetX = s.dx * dpr; ctx.shadowOffsetY = (s.dy + 1) * dpr;
+  },
+  afterDatasetDraw(chart, { meta }) {
+    const ctx = chart.ctx;
+    if (meta.type === 'line') { ctx.restore(); return; }
+    if (GK_ESTILO !== 'degradado') return;
+    // Velo blanco que se desvanece hacia la punta: da el degradado sin cambiar el color de la serie
+    ctx.save();
+    meta.data.forEach((el, i) => {
+      if (!Number(chart.data.datasets[meta.index].data[i])) return;
+      let g;
+      if (meta.type === 'doughnut') {
+        const a = gkRutaArco(ctx, el);
+        g = ctx.createRadialGradient(a.x, a.y, Math.max(0, a.innerRadius), a.x, a.y, Math.max(1, a.outerRadius));
+      } else {
+        const c = gkCaja(el);
+        gkRuta(ctx, c, 3, 1);
+        g = el.horizontal ? ctx.createLinearGradient(c.x0, 0, c.x1, 0) : ctx.createLinearGradient(0, c.y1, 0, c.y0);
+      }
+      g.addColorStop(0, 'rgba(255,255,255,0.62)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fill();
+    });
+    ctx.restore();
+  }
+};
+
+// Valor al final de cada barra (total si es apilada) y total al centro de la dona
+const gkPluginValores = {
+  id: 'gkValores',
+  afterDatasetsDraw(chart, _a, op) {
+    if (!op || !op.formato) return;
+    const ctx = chart.ctx, fuente = "'Segoe UI', system-ui, sans-serif";
+    ctx.save();
+    ctx.fillStyle = '#1e2130'; ctx.textBaseline = 'middle';
+    if (chart.config.type === 'doughnut') {
+      const el = chart.getDatasetMeta(0).data[0];
+      if (el) {
+        const total = chart.data.datasets[0].data.reduce((s, v, i) => s + (chart.getDataVisibility(i) ? v : 0), 0);
+        ctx.textAlign = 'center';
+        ctx.font = '700 17px ' + fuente; ctx.fillText(op.formato(total), el.x, el.y - 6);
+        ctx.fillStyle = '#4a5568';
+        ctx.font = '10px ' + fuente; ctx.fillText(op.pie || '', el.x, el.y + 10);
+      }
+    } else {
+      ctx.font = '600 10px ' + fuente;
+      gkCajas(chart).forEach(c => {
+        ctx.textAlign = c.horizontal ? 'left' : 'center';
+        if (c.horizontal) ctx.fillText(op.formato(c.valor), c.x1 + 7, (c.y0 + c.y1) / 2);
+        else ctx.fillText(op.formato(c.valor), (c.x0 + c.x1) / 2, c.y0 - 8);
+      });
+    }
+    ctx.restore();
+  }
+};
+
+// Entrada animada: se repite la primera vez que la gráfica aparece en pantalla
+function gkAnimar(chart) { chart.$gkListo = false; chart.stop(); chart.reset(); chart.update(); }
+const _gkVisor = 'IntersectionObserver' in window ? new IntersectionObserver(entradas => entradas.forEach(en => {
+  if (!en.isIntersecting) return;
+  _gkVisor.unobserve(en.target);
+  const chart = Chart.getChart(en.target);
+  if (chart && performance.now() - chart.$gkInicio > 300) gkAnimar(chart);
+})) : null;
+const gkPluginEntrada = {
+  id: 'gkEntrada',
+  afterInit(chart) {
+    chart.$gkInicio = performance.now();
+    if (_gkVisor && Chart.defaults.animation) { _gkVisor.unobserve(chart.canvas); _gkVisor.observe(chart.canvas); }
+  }
+};
+
+if (window.Chart) {
+  Chart.register(gkPluginSombra, gkPluginValores, gkPluginEntrada);
+  Chart.defaults.font.family = "'Segoe UI', system-ui, sans-serif";
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) Chart.defaults.animation = false;
+  else Object.assign(Chart.defaults.animation, {
+    duration: 650, easing: 'easeOutCubic',
+    delay: c => c.type === 'data' && c.mode === 'default' && !c.chart.$gkListo ? c.dataIndex * 22 + c.datasetIndex * 30 : 0,
+    onComplete: c => { c.chart.$gkListo = true; }
+  });
+  Object.assign(Chart.defaults.plugins.tooltip, {
+    backgroundColor: '#fff', titleColor: '#1e2130', bodyColor: '#1e2130', borderColor: '#b8c2d8', borderWidth: 1,
+    cornerRadius: 6, padding: 9, boxPadding: 4
+  });
+}
+
+function setEstiloGraficas(nombre) {
+  if (!GK_ESTILOS[nombre]) return;
+  GK_ESTILO = nombre;
+  try { localStorage.setItem('gk_estilo_graficas', nombre); } catch (e) {}
+  gkMarcarEstilo();
+  [...Object.values(charts), ...Object.values(compCharts)].forEach(gkAnimar);
+}
+function gkMarcarEstilo() {
+  document.body.dataset.estilo = GK_ESTILO;
+  document.querySelectorAll('#estilo-sel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.estilo === GK_ESTILO));
+}
+gkMarcarEstilo();
+
+// Barra superior fija: cada franja se pega debajo de la anterior, sea cual sea su alto
+(function () {
+  const ids = ['app-header', 'top-bar', 'tabs-nav'].map(i => document.getElementById(i));
+  const medir = () => {
+    let alto = 0;
+    ids.forEach(el => {
+      el.style.top = alto + 'px';
+      if (getComputedStyle(el).position === 'sticky') alto += el.offsetHeight;
+    });
+    document.documentElement.style.scrollPaddingTop = (alto + 10) + 'px';
+  };
+  if ('ResizeObserver' in window) { const ro = new ResizeObserver(medir); ids.forEach(el => ro.observe(el)); }
+  window.addEventListener('resize', medir);
+  medir();
+})();
+
 // ===== HELPERS para charts =====
 function destroyChart(id) {
   if (charts[id]) { charts[id].destroy(); delete charts[id]; }
 }
 
 const PLAZO_COLORS = {
-  'ENTREGA INMEDIATA': '#4ade80',
-  'ENVÍO A DOMICILIO': '#38bdf8',
-  'OCURRE': '#a78bfa',
-  'PIDE Y RECOGE': '#fbbf24',
-  'APARTADOS': '#fb923c',
-  'SOBREPEDIDO': '#f87171',
-  'DIRECTO A OBRA': '#34d399',
-  'CTE RECO EN OTRA SUC': '#60a5fa',
-  'MERCANCIA RESGUARDO': '#e879f9',
-  'CONTRA ENTREGA (CóD)': '#f472b6',
+  'ENTREGA INMEDIATA': '#257de0',
+  'ENVÍO A DOMICILIO': '#f47230',
+  'OCURRE': '#00b894',
+  'PIDE Y RECOGE': '#f2a600',
+  'APARTADOS': '#ee7fac',
+  'DIRECTO A OBRA': '#008a17',
+  'CTE RECO EN OTRA SUC': '#6a4ce2',
+  'SOBREPEDIDO': '#ec4647',
+  'MERCANCIA RESGUARDO': '#0e7490',
+  'CONTRA ENTREGA (CóD)': '#9d3b1c',
   'ENVIO POR PAQUETERIA': '#94a3b8',
   'default': '#64748b'
 };
@@ -2254,14 +2554,16 @@ function renderChartPedidosCentro() {
   const sorted = Object.entries(byC).sort((a,b)=>b[1]-a[1]).slice(0,20);
   const labels = sorted.map(x=>x[0]);
   const data = sorted.map(x=>x[1]);
+  gkAlto('chartPedidosCentro', labels.length, 16, 16);
   charts['pedidosCentro'] = new Chart(document.getElementById('chartPedidosCentro'), {
     type: 'bar', data: {
       labels,
-      datasets: [{ label: 'Pedidos únicos', data, backgroundColor: labels.map((_,i) => `hsl(${220 + i*7},70%,${55+i%3*5}%)`), borderRadius: 4 }]
+      datasets: [{ label: 'Pedidos únicos', data, ...gkBarra(GK_COLOR.pedidos) }]
     },
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) + ' pedidos' } } },
-      scales: { x: { ticks: { color: '#64748b', callback: v => fmt(v) }, grid: { color: '#e2e8f0' } }, y: { ticks: { color: '#1e2130', font: { size: 11 } }, grid: { display: false } } }
+      layout: { padding: { right: 44 } },
+      plugins: { legend: { display: false }, gkValores: { formato: fmt }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) + ' pedidos' } } },
+      scales: { x: { ticks: { display: false }, grid: { color: '#eef1f7' }, border: { display: false } }, y: { ticks: { color: '#1e2130', autoSkip: false, font: { size: 10.5 } }, grid: { display: false } } }
     }
   });
 }
@@ -2271,14 +2573,16 @@ function renderChartCostoCentro() {
   destroyChart('costoCentro');
   const byC = groupBy(FILTERED, 'Centro', rows => sumField(rows, 'Costo de Venta Contable Pendiente'));
   const sorted = Object.entries(byC).sort((a,b)=>b[1]-a[1]).slice(0,20);
+  gkAlto('chartCostoCentro', sorted.length, 16, 16);
   charts['costoCentro'] = new Chart(document.getElementById('chartCostoCentro'), {
     type: 'bar', data: {
       labels: sorted.map(x=>x[0]),
-      datasets: [{ label: 'Costo pendiente', data: sorted.map(x=>x[1]), backgroundColor: sorted.map((_,i)=>`hsl(${25+i*4},85%,${50+i%3*5}%)`), borderRadius: 4 }]
+      datasets: [{ label: 'Costo pendiente', data: sorted.map(x=>x[1]), ...gkBarra(GK_COLOR.costo) }]
     },
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + fmtM(c.raw) } } },
-      scales: { x: { ticks: { color: '#64748b', callback: v => fmtK(v) }, grid: { color: '#e2e8f0' } }, y: { ticks: { color: '#1e2130', font: { size: 11 } }, grid: { display: false } } }
+      layout: { padding: { right: 54 } },
+      plugins: { legend: { display: false }, gkValores: { formato: fmtK }, tooltip: { callbacks: { label: c => ' ' + fmtM(c.raw) } } },
+      scales: { x: { ticks: { display: false }, grid: { color: '#eef1f7' }, border: { display: false } }, y: { ticks: { color: '#1e2130', autoSkip: false, font: { size: 10.5 } }, grid: { display: false } } }
     }
   });
 }
@@ -2300,26 +2604,30 @@ function renderChartPlazo() {
     });
     const centroTotals = Object.entries(centroMap).map(([c,pm]) => [c, Object.values(pm).reduce((s,set)=>s+set.size,0)]);
     const top15 = centroTotals.sort((a,b)=>b[1]-a[1]).slice(0,15).map(x=>x[0]);
-    const allPlazos = [...new Set(subset.map(r => col(r,'Plazo de Entrega') || 'Sin dato'))].filter(Boolean);
+    const ordenPlazo = Object.keys(PLAZO_COLORS);
+    const pos = p => ordenPlazo.includes(p) ? ordenPlazo.indexOf(p) : 99;
+    const allPlazos = [...new Set(subset.map(r => col(r,'Plazo de Entrega') || 'Sin dato'))].filter(Boolean).sort((a,b) => pos(a) - pos(b));
 
     const datasets = allPlazos.map(p => ({
       label: p,
       data: top15.map(c => centroMap[c] && centroMap[c][p] ? centroMap[c][p].size : 0),
-      backgroundColor: plazoColor(p),
-      borderRadius: 2
+      ...gkBarra(plazoColor(p), pos(p), true)
     }));
 
     const canvasId = idx === 0 ? 'chartPlazoKumo' : 'chartPlazoVtas';
+    gkAlto(canvasId, top15.length, 16, 74);
     charts[canvasId] = new Chart(document.getElementById(canvasId), {
       type: 'bar', data: { labels: top15, datasets },
       options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+        layout: { padding: { right: 40 } },
         plugins: {
-          legend: { position: 'bottom', labels: { color: '#64748b', font: { size: 10 }, boxWidth: 10, padding: 8 } },
+          gkValores: { formato: fmt },
+          legend: { position: 'bottom', labels: { color: '#4a5568', font: { size: 10 }, boxWidth: 12, boxHeight: 9, padding: 7 } },
           tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmt(c.raw) + ' ped.' } }
         },
         scales: {
-          x: { stacked: true, ticks: { color: '#64748b', callback: v => fmt(v) }, grid: { color: '#e2e8f0' } },
-          y: { stacked: true, ticks: { color: '#1e2130', font: { size: 11 } }, grid: { display: false } }
+          x: { stacked: true, ticks: { display: false }, grid: { color: '#eef1f7' }, border: { display: false } },
+          y: { stacked: true, ticks: { color: '#1e2130', autoSkip: false, font: { size: 10.5 } }, grid: { display: false } }
         }
       }
     });
@@ -2339,16 +2647,18 @@ function renderChartCostoTx() {
   });
   const sorted = Object.entries(byC).sort((a,b)=>(b[1]['KUMO ENTREGAS']+b[1]['ZVA05VTAS'])-(a[1]['KUMO ENTREGAS']+a[1]['ZVA05VTAS'])).slice(0,20);
   const labels = sorted.map(x=>x[0]);
+  gkAlto('chartCostoTx', labels.length, 16, 16, 300);
   charts['costoTx'] = new Chart(document.getElementById('chartCostoTx'), {
     type: 'bar', data: { labels, datasets: [
-      { label: 'KUMO ENTREGAS', data: sorted.map(x=>x[1]['KUMO ENTREGAS']), backgroundColor: '#38bdf8', borderRadius: 3 },
-      { label: 'ZVA05VTAS', data: sorted.map(x=>x[1]['ZVA05VTAS']), backgroundColor: '#a78bfa', borderRadius: 3 }
+      { label: 'KUMO ENTREGAS', data: sorted.map(x=>x[1]['KUMO ENTREGAS']), ...gkBarra(GK_COLOR.kumo, 0, true) },
+      { label: 'ZVA05VTAS', data: sorted.map(x=>x[1]['ZVA05VTAS']), ...gkBarra(GK_COLOR.vtas, 2, true) }
     ]},
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmtM(c.raw) } } },
+      layout: { padding: { right: 54 } },
+      plugins: { legend: { display: false }, gkValores: { formato: fmtK }, tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmtM(c.raw) } } },
       scales: {
-        x: { stacked: true, ticks: { color: '#64748b', callback: v => fmtK(v) }, grid: { color: '#e2e8f0' } },
-        y: { stacked: true, ticks: { color: '#1e2130', font: { size: 11 } }, grid: { display: false } }
+        x: { stacked: true, ticks: { display: false }, grid: { color: '#eef1f7' }, border: { display: false } },
+        y: { stacked: true, ticks: { color: '#1e2130', autoSkip: false, font: { size: 10.5 } }, grid: { display: false } }
       }
     }
   });
@@ -2359,14 +2669,22 @@ function renderChartDonut() {
   destroyChart('donut');
   const kumo = FILTERED.filter(r => col(r,'Transaccion') === 'KUMO ENTREGAS').length;
   const vtas = FILTERED.filter(r => col(r,'Transaccion') === 'ZVA05VTAS').length;
+  const coloresTx = [GK_COLOR.kumo, GK_COLOR.vtas];
+  const pctTx = v => (kumo + vtas ? v / (kumo + vtas) * 100 : 0).toFixed(1) + '%';
   charts['donut'] = new Chart(document.getElementById('chartDonut'), {
     type: 'doughnut', data: {
       labels: ['KUMO ENTREGAS','ZVA05VTAS'],
-      datasets: [{ data: [kumo, vtas], backgroundColor: ['#38bdf8','#a78bfa'], borderWidth: 0, hoverOffset: 8 }]
+      datasets: [{ data: [kumo, vtas], gkColores: coloresTx, hoverOffset: 6,
+        backgroundColor: c => gkRelleno(coloresTx[c.dataIndex] || coloresTx[0], (c.dataIndex || 0) * 2),
+        borderColor: c => gkBorde(coloresTx[c.dataIndex] || coloresTx[0]),
+        borderWidth: () => GK_ESTILOS[GK_ESTILO].borde, borderAlign: 'inner' }]
     },
-    options: { responsive: true, maintainAspectRatio: false, cutout: '65%',
-      plugins: { legend: { position: 'bottom', labels: { color: '#64748b', font: { size: 11 }, boxWidth: 12 } },
-        tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt(c.raw) + ' (' + (c.raw/(kumo+vtas)*100).toFixed(1) + '%)' } }
+    options: { responsive: true, maintainAspectRatio: false, cutout: '64%', layout: { padding: 8 },
+      plugins: { gkValores: { formato: fmt, pie: 'renglones' },
+        legend: { position: 'right', labels: { color: '#1e2130', font: { size: 11 }, boxWidth: 12, padding: 12,
+          generateLabels: ch => Chart.overrides.doughnut.plugins.legend.labels.generateLabels(ch)
+            .map((l, i) => ({ ...l, text: `${l.text} · ${fmt([kumo, vtas][i])} (${pctTx([kumo, vtas][i])})` })) } },
+        tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + fmt(c.raw) + ' (' + pctTx(c.raw) + ')' } }
       }
     }
   });
@@ -2380,11 +2698,12 @@ function renderChartOrgBar() {
   charts['orgBar'] = new Chart(document.getElementById('chartOrgBar'), {
     type: 'bar', data: {
       labels: sorted.map(x=>x[0]),
-      datasets: [{ data: sorted.map(x=>x[1]), backgroundColor: ['#f97316','#38bdf8','#a78bfa','#4ade80','#fbbf24'], borderRadius: 4 }]
+      datasets: [{ data: sorted.map(x=>x[1]), ...gkBarra(GK_COLOR.pedidos), maxBarThickness: 34 }]
     },
     options: { responsive: true, maintainAspectRatio: false,
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) + ' pedidos' } } },
-      scales: { x: { ticks: { color: '#1e2130', font: { size: 11 } }, grid: { display: false } }, y: { ticks: { color: '#64748b', callback: v => fmt(v) }, grid: { color: '#e2e8f0' } } }
+      layout: { padding: { top: 18 } },
+      plugins: { legend: { display: false }, gkValores: { formato: fmt }, tooltip: { callbacks: { label: c => ' ' + fmt(c.raw) + ' pedidos' } } },
+      scales: { x: { ticks: { color: '#1e2130', font: { size: 11 } }, grid: { display: false } }, y: { beginAtZero: true, ticks: { display: false }, grid: { color: '#eef1f7' }, border: { display: false } } }
     }
   });
 }
@@ -3271,18 +3590,19 @@ function renderCompCharts(cA, cB, centrosA, centrosB) {
     if (compCharts[id]) { compCharts[id].destroy(); delete compCharts[id]; }
   });
 
+  ['compChartPedidos', 'compChartCosto'].forEach(id => gkAlto(id, top15.length, 22, 58));
   compCharts['compChartPedidos'] = new Chart(document.getElementById('compChartPedidos'), {
     type: 'bar',
     data: {
       labels: top15,
       datasets: [
-        { label: 'Carga A', data: top15.map(c => centrosA[c]?.pedidos || 0), backgroundColor: '#38bdf888', borderColor: '#38bdf8', borderWidth: 2, borderRadius: 3 },
-        { label: 'Carga B', data: top15.map(c => centrosB[c]?.pedidos || 0), backgroundColor: '#a78bfa88', borderColor: '#a78bfa', borderWidth: 2, borderRadius: 3 }
+        { label: 'Carga A', data: top15.map(c => centrosA[c]?.pedidos || 0), ...gkBarra(GK_COLOR.kumo, 0) },
+        { label: 'Carga B', data: top15.map(c => centrosB[c]?.pedidos || 0), ...gkBarra(GK_COLOR.vtas, 2) }
       ]
     },
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
       plugins: { legend: { position: 'bottom', labels: { color: '#64748b', boxWidth: 12 } }, tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmt(c.raw) + ' ped.' } } },
-      scales: { x: { ticks: { color: '#64748b', callback: v => fmt(v) }, grid: { color: '#e2e8f0' } }, y: { ticks: { color: '#1e2130', font: { size: 10 } }, grid: { display: false } } }
+      scales: { x: { ticks: { color: '#64748b', callback: v => fmt(v) }, grid: { color: '#e2e8f0' } }, y: { ticks: { color: '#1e2130', autoSkip: false, font: { size: 10.5 } }, grid: { display: false } } }
     }
   });
 
@@ -3291,13 +3611,13 @@ function renderCompCharts(cA, cB, centrosA, centrosB) {
     data: {
       labels: top15,
       datasets: [
-        { label: 'Carga A', data: top15.map(c => centrosA[c]?.costo || 0), backgroundColor: '#38bdf888', borderColor: '#38bdf8', borderWidth: 2, borderRadius: 3 },
-        { label: 'Carga B', data: top15.map(c => centrosB[c]?.costo || 0), backgroundColor: '#a78bfa88', borderColor: '#a78bfa', borderWidth: 2, borderRadius: 3 }
+        { label: 'Carga A', data: top15.map(c => centrosA[c]?.costo || 0), ...gkBarra(GK_COLOR.kumo, 0) },
+        { label: 'Carga B', data: top15.map(c => centrosB[c]?.costo || 0), ...gkBarra(GK_COLOR.vtas, 2) }
       ]
     },
     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false,
       plugins: { legend: { position: 'bottom', labels: { color: '#64748b', boxWidth: 12 } }, tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + fmtM(c.raw) } } },
-      scales: { x: { ticks: { color: '#64748b', callback: v => fmtK(v) }, grid: { color: '#e2e8f0' } }, y: { ticks: { color: '#1e2130', font: { size: 10 } }, grid: { display: false } } }
+      scales: { x: { ticks: { color: '#64748b', callback: v => fmtK(v) }, grid: { color: '#e2e8f0' } }, y: { ticks: { color: '#1e2130', autoSkip: false, font: { size: 10.5 } }, grid: { display: false } } }
     }
   });
 }
@@ -5409,7 +5729,9 @@ function avRenderTendencia() {
       labels: tramos.map(x => [`${avFechaCorta(x.fA)} → ${avFechaCorta(x.fB)}`, `${x.dias} d`]),
       datasets: series.map(([k, color, pointStyle]) => ({
         label: nombre(k), data: tramos.map(x => avPct(x.res.total[k])), detalle: tramos.map(x => x.res.total[k]),
-        borderColor: color, backgroundColor: color, borderWidth: 2, pointStyle, pointRadius: 5, pointHoverRadius: 7, tension: 0
+        gkColor: color, borderColor: color, borderWidth: 2.5, pointStyle, pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 2, tension: 0,
+        backgroundColor: () => GK_ESTILO === 'contorno' || GK_ESTILO === 'trama' ? '#ffffff' : color,
+        borderDash: () => GK_ESTILO === 'trama' ? { GEN: [], ALE: [7, 4] }[k] || [2, 3] : []
       }))
     },
     options: {
