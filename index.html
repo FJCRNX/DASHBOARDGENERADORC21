@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Dashboard Picking Pendiente — GK</title>
+<script>try{if(localStorage.getItem('gk_tema')==='oscuro')document.documentElement.dataset.tema='oscuro'}catch(e){}</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
@@ -400,6 +401,7 @@
   .login-password-wrap{position:relative;height:52px;}
   .login-password-wrap input{position:absolute;top:0;left:0;width:100%;}
   #login-pass-visible{display:none;}
+  #login-pass-visible[hidden]{display:none !important;}
   #login-reveal:checked ~ .login-password-wrap #login-pass{display:none;}
   #login-reveal:checked ~ .login-password-wrap #login-pass-visible{display:block;}
   .show-pass-label{display:inline-flex;align-items:center;gap:10px;margin:0 0 22px;font-size:13px;color:#8b9bb4;cursor:pointer;user-select:none;font-weight:400;transition:color .3s;}
@@ -463,6 +465,95 @@
   body[data-estilo=contorno] .anz-bar-fill { background: linear-gradient(rgba(255,255,255,0.8), rgba(255,255,255,0.8)) var(--c); border-width: 2px; border-radius: 8px; box-shadow: 0 2px 5px rgba(30,33,48,0.2); }
   @keyframes gkCrecer { from { transform: scaleX(0); } }
   @media (prefers-reduced-motion: reduce) { .anz-bar-fill { animation: none; } }
+
+  /* ===== VISTA CLARA / OSCURA ===== */
+  [data-tema=claro] {
+    --bg: #f4f6fa; --bg2: #ffffff; --bg3: #eef1f7; --bg4: #e4e8f2;
+    --accent: #e05c00; --accent2: #f97316; --accent3: #0284c7;
+    --text: #1e2130; --text2: #4a5568; --text3: #718096;
+    --border: #d1d8e8; --border2: #b8c2d8;
+    --kumo: #0284c7; --vtas: #7c3aed;
+    --danger: #dc2626; --success: #16a34a; --warn: #d97706;
+    --campo: #ffffff; --hover: #eef4fb;
+    color-scheme: light;
+  }
+  :root { --campo: #ffffff; --hover: #eef4fb; }
+  :root[data-tema=oscuro] {
+    --bg: #0e1027; --bg2: #171a3a; --bg3: #1f2247; --bg4: #2a2e5c;
+    --accent: #ff7a1a; --accent2: #ff9a4a; --accent3: #22d3ee;
+    --text: #e9ebff; --text2: #aab0d8; --text3: #8088b8;
+    --border: #2b2f63; --border2: #3b4080;
+    --kumo: #1aa0dc; --vtas: #9271f2;
+    --danger: #f87171; --success: #34d399; --warn: #fbbf24;
+    --campo: #12142f; --hover: #232750;
+    color-scheme: dark;
+  }
+  html[data-tema=oscuro] body {
+    background: radial-gradient(1100px 520px at 8% -8%, #23205a 0, transparent 60%),
+                radial-gradient(900px 480px at 100% 0%, #2c1648 0, transparent 55%), var(--bg);
+    background-attachment: fixed;
+  }
+  /* Colores que estaban fijos en blanco */
+  .filter-row select, .comp-selects select, .av-controles select, .anz-fg input, .top-bar select, #logo-url-input { background: var(--campo) !important; color: var(--text) !important; }
+  tbody tr:hover, .av-table tr.av-sel td { background: var(--hover); }
+  .modal-box { background: var(--bg2); }
+  .modal-sec-item:hover { background: var(--hover); }
+  html[data-tema=oscuro] #loading { background: rgba(14,16,39,0.9); }
+  html[data-tema=oscuro] .av-alto, html[data-tema=oscuro] .anz-b-ok { background: rgba(52,211,153,0.16); color: #6ee7b7; }
+  html[data-tema=oscuro] .av-medio, html[data-tema=oscuro] .anz-b-info { background: rgba(251,191,36,0.16); color: #fcd34d; }
+  html[data-tema=oscuro] .av-bajo, html[data-tema=oscuro] .anz-b-alerta { background: rgba(248,113,113,0.16); color: #fca5a5; }
+  html[data-tema=oscuro] .anz-b-na { background: rgba(255,255,255,0.08); color: var(--text2); }
+  html[data-tema=oscuro] #sb-status-badge { filter: saturate(0.8) brightness(0.9); }
+  /* Tarjetas con brillo, como en las referencias */
+  html[data-tema=oscuro] :is(.kpi-card, .chart-card, .org-card, .anz-card, .anz-panel, .hist-card, .comp-kpi-card, .comp-table-card, .comp-controls, .acuerdo-card, .download-bar, .upload-card) {
+    background: linear-gradient(180deg, #1c1f45 0%, #161938 100%);
+    border-color: #2f3470;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 10px 26px rgba(0,0,0,0.35);
+  }
+  html[data-tema=oscuro] .kpi-card::before { box-shadow: 0 0 12px 1px var(--accent); }
+  html[data-tema=oscuro] .kpi-card.blue::before { box-shadow: 0 0 12px 1px var(--accent3); }
+  html[data-tema=oscuro] .kpi-card.green::before { box-shadow: 0 0 12px 1px var(--success); }
+  html[data-tema=oscuro] .kpi-card.purple::before { box-shadow: 0 0 12px 1px var(--vtas); }
+  html[data-tema=oscuro] :is(.header, .top-bar, .tabs-nav) { background: rgba(20,22,52,0.92); backdrop-filter: blur(10px); }
+  html[data-tema=oscuro] .tab-btn.active { text-shadow: 0 0 12px rgba(255,122,26,0.55); }
+  html[data-tema=oscuro] :is(.btn-download, .btn-upload, .btn-comp-run, .btn-hist-load, .btn-modal-ok) { box-shadow: 0 6px 18px rgba(255,122,26,0.3); }
+  html[data-tema=oscuro] .estilo-sel button, html[data-tema=oscuro] .tema-sel button { background: var(--bg3); color: var(--text2); }
+  html[data-tema=oscuro] .estilo-sel button[aria-pressed=true], html[data-tema=oscuro] .tema-sel button[aria-pressed=true] { background: rgba(255,122,26,0.16); color: #ffb37a; }
+
+  /* Selector claro / oscuro */
+  .tema-sel { display: flex; gap: 0; border: 1px solid var(--border); border-radius: 20px; padding: 2px; background: var(--bg3); }
+  .tema-sel button { border: none; background: transparent; border-radius: 16px; padding: 4px 11px; font: 600 12px 'Segoe UI', system-ui, sans-serif; color: var(--text2); cursor: pointer; }
+  .tema-sel button[aria-pressed=true] { background: var(--bg2); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,0.15); }
+  .tema-sel button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+  /* Estilo Neón */
+  .estilo-sel [data-estilo=neon] i { background: linear-gradient(90deg, #e05c00, #ffb37a); border: none; border-radius: 6px; box-shadow: 0 0 6px rgba(224,92,0,0.7); }
+  body[data-estilo=neon] .anz-bar-track { background: var(--bg3); border-radius: 99px; }
+  body[data-estilo=neon] .anz-bar-fill { background: linear-gradient(90deg, var(--c), color-mix(in srgb, var(--c) 55%, #ffffff)); border: none; border-radius: 99px; box-shadow: 0 0 9px color-mix(in srgb, var(--c) 70%, transparent); }
+
+  /* Anillos de porcentaje (tarjetas) */
+  .gk-anillo { flex-shrink: 0; overflow: visible; }
+  .gk-anillo circle { fill: none; stroke-width: 3.6; }
+  .gk-anillo .pista { stroke: var(--bg4); }
+  .gk-anillo .valor { stroke-linecap: round; stroke-dasharray: var(--p) 100; transform: rotate(-90deg); transform-origin: 18px 18px; animation: gkAnillo 0.9s cubic-bezier(0.22,0.8,0.36,1) both; }
+  .gk-anillo .valor.cero { stroke-linecap: butt; }
+  html[data-tema=oscuro] .gk-anillo .valor { filter: drop-shadow(0 0 2px currentColor); }
+  .gk-anillo text { fill: var(--text); font: 700 8.5px 'Segoe UI', system-ui, sans-serif; text-anchor: middle; }
+  @keyframes gkAnillo { from { stroke-dasharray: 0 100; } }
+  @media (prefers-reduced-motion: reduce) { .gk-anillo .valor { animation: none; } }
+  .kpi-card.con-anillo { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .org-card h4 { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .org-card h4 small { font-size: 10px; font-weight: 600; color: var(--text3); display: block; }
+  html[data-tema=oscuro] .org-card h4 { color: var(--accent3); }
+
+  /* Mostrar contraseña: casilla accesible con teclado */
+  .login-reveal-cb { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+  .login-reveal-cb:focus-visible ~ .show-pass-label .custom-checkbox { outline: 2px solid #00e5ff; outline-offset: 2px; }
+  /* Barras del Analizador en oscuro */
+  html[data-tema=oscuro] body[data-estilo=relieve] .anz-bar-fill { border-color: rgba(255,255,255,0.3); box-shadow: 3px 3px 0 rgba(0,0,0,0.5); }
+  html[data-tema=oscuro] body[data-estilo=degradado] .anz-bar-fill { background: linear-gradient(90deg, rgba(255,255,255,0.42), rgba(255,255,255,0)) var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 50%, transparent); }
+  html[data-tema=oscuro] body[data-estilo=trama] .anz-bar-fill { background: repeating-linear-gradient(135deg, transparent 0 2px, rgba(23,26,58,0.7) 2px 5px) var(--c); box-shadow: 0 0 8px color-mix(in srgb, var(--c) 45%, transparent); }
+  html[data-tema=oscuro] body[data-estilo=contorno] .anz-bar-fill { background: linear-gradient(rgba(23,26,58,0.68), rgba(23,26,58,0.68)) var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 50%, transparent); }
 </style>
 </head>
 <body>
@@ -479,7 +570,6 @@
   </div>
 
   <div class="login-container">
-    <input type="checkbox" id="login-reveal" style="display:none;">
 
     <div class="bear-wrapper" id="login-bear">
       <div class="bear-ear left"></div>
@@ -505,6 +595,7 @@
     </div>
 
     <div id="login-form">
+      <input type="checkbox" id="login-reveal" class="login-reveal-cb" aria-label="Mostrar contraseña">
       <div class="login-input-group">
         <input type="text" id="login-user" placeholder="Usuario del sistema" autocomplete="off">
       </div>
@@ -665,6 +756,10 @@
     </div>
   </div>
   <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+    <div class="tema-sel" id="tema-sel" role="group" aria-label="Vista">
+      <button type="button" data-tema="claro" aria-pressed="true" onclick="setTema('claro')">☀️ Clara</button>
+      <button type="button" data-tema="oscuro" aria-pressed="false" onclick="setTema('oscuro')">🌙 Oscura</button>
+    </div>
     <div class="badge-date" id="badge-date">Sin datos cargados</div>
     <div id="sb-status-badge" title="Estado de conexión a la base de datos" style="font-size:10px;padding:3px 8px;border-radius:10px;background:#FFF3CD;color:#856404;border:1px solid #FFE69C;white-space:nowrap;">⏳ Conectando...</div>
     <label title="Logo para informes Word — acepta imagen local o URL" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
@@ -716,6 +811,7 @@
     <button type="button" data-estilo="degradado" aria-pressed="false" onclick="setEstiloGraficas('degradado')"><i></i>Degradado</button>
     <button type="button" data-estilo="trama" aria-pressed="false" onclick="setEstiloGraficas('trama')"><i></i>Trama</button>
     <button type="button" data-estilo="contorno" aria-pressed="false" onclick="setEstiloGraficas('contorno')"><i></i>Contorno</button>
+    <button type="button" data-estilo="neon" aria-pressed="false" onclick="setEstiloGraficas('neon')"><i></i>Neón</button>
   </div>
 </div>
 
@@ -979,7 +1075,7 @@
       <span style="font-size:12px;color:var(--text2);">Este bloque genera el texto del correo listo para copiar y pegar en Outlook o Gmail.</span>
       <button onclick="renderEmailBody()" style="background:var(--accent3);color:#000;border:none;padding:6px 16px;border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;">🔄 Actualizar correo</button>
     </div>
-    <div id="email-preview" style="background:#fff;color:#222;border-radius:8px;padding:20px 24px;font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5;border:1px solid #ddd;min-height:200px;">
+    <div id="email-preview" data-tema="claro" style="background:#fff;color:#222;border-radius:8px;padding:20px 24px;font-family:Calibri,Arial,sans-serif;font-size:11pt;line-height:1.5;border:1px solid #ddd;min-height:200px;">
       <span style="color:#aaa;font-size:12px;">Carga un Excel para generar el cuerpo del correo automáticamente...</span>
     </div>
   </div>
@@ -1660,6 +1756,8 @@ function confirmarDescarga() {
 }
 
 function captureChartsForExport() {
+  const temaPrevio = GK_TEMA;
+  if (temaPrevio !== 'claro') gkTemaGraficas('claro', 'none');
   // Chart.js internal key names for each chart
   const chartKeyMap = {
     'chartPedidosCentro': 'pedidosCentro',
@@ -1724,6 +1822,9 @@ function captureChartsForExport() {
     }
   });
 
+  // La exportación deja el texto del eje en #1a1a1a; se regresa a su color normal
+  Object.values(charts).forEach(ch => gkPintar(ch.config.options, { '#1a1a1a': '#1e2130' }));
+  if (temaPrevio !== 'claro') gkTemaGraficas(temaPrevio, 'none');
   return chartImages;
 }
 
@@ -2258,9 +2359,18 @@ function renderGlobalKPIs() {
     <div class="kpi-card"><div class="kpi-label">Costo venta pendiente</div><div class="kpi-val" style="font-size:20px">${fmtM(totalCosto)}</div><div class="kpi-sub">valor en tránsito</div></div>
     <div class="kpi-card green"><div class="kpi-label">Cantidad pendiente</div><div class="kpi-val">${fmt(totalCantidad)}</div><div class="kpi-sub">unidades</div></div>
     <div class="kpi-card purple"><div class="kpi-label">Centros activos</div><div class="kpi-val">${centros}</div><div class="kpi-sub">sucursales</div></div>
-    <div class="kpi-card blue"><div class="kpi-label">KUMO ENTREGAS</div><div class="kpi-val">${fmt(kumo)}</div><div class="kpi-sub">renglones</div></div>
-    <div class="kpi-card purple"><div class="kpi-label">ZVA05VTAS</div><div class="kpi-val">${fmt(vtas)}</div><div class="kpi-sub">renglones</div></div>
+    <div class="kpi-card blue con-anillo"><div><div class="kpi-label">KUMO ENTREGAS</div><div class="kpi-val">${fmt(kumo)}</div><div class="kpi-sub">renglones</div></div>${gkAnillo(totalRenglones ? kumo / totalRenglones * 100 : 0, 'var(--kumo)')}</div>
+    <div class="kpi-card purple con-anillo"><div><div class="kpi-label">ZVA05VTAS</div><div class="kpi-val">${fmt(vtas)}</div><div class="kpi-sub">renglones</div></div>${gkAnillo(totalRenglones ? vtas / totalRenglones * 100 : 0, 'var(--vtas)')}</div>
   `;
+}
+
+// Anillo de porcentaje (SVG animado)
+function gkAnillo(pct, color, tam = 44) {
+  const p = Math.max(0, Math.min(100, pct || 0));
+  return `<svg class="gk-anillo" viewBox="0 0 36 36" width="${tam}" height="${tam}" role="img" aria-label="${p.toFixed(0)}%">`
+    + `<circle class="pista" cx="18" cy="18" r="15.9"/>`
+    + `<circle class="valor${p ? '' : ' cero'}" cx="18" cy="18" r="15.9" pathLength="100" style="--p:${p.toFixed(1)};stroke:${color};color:${color}"/>`
+    + `<text x="18" y="21">${p.toFixed(0)}%</text></svg>`;
 }
 
 // ===== ORG VENTAS =====
@@ -2273,9 +2383,10 @@ function renderOrgCards() {
     kumo: rows.filter(r => col(r,'Transaccion') === 'KUMO ENTREGAS').length,
     vtas: rows.filter(r => col(r,'Transaccion') === 'ZVA05VTAS').length
   }));
+  const costoTotal = Object.values(orgs).reduce((s, d) => s + d.costo, 0);
   const html = Object.entries(orgs).sort((a,b) => b[1].costo - a[1].costo).map(([org, d]) => `
     <div class="org-card">
-      <h4>${org}</h4>
+      <h4><span>${org}<small>del costo pendiente</small></span>${gkAnillo(costoTotal ? d.costo / costoTotal * 100 : 0, 'var(--accent)', 40)}</h4>
       <div class="org-row"><span class="label">Pedidos únicos</span><span class="val">${fmt(d.pedidos)}</span></div>
       <div class="org-row"><span class="label">Renglones</span><span class="val">${fmt(d.renglones)}</span></div>
       <div class="org-row"><span class="label">Costo pendiente</span><span class="val" style="color:var(--accent)">${fmtM(d.costo)}</span></div>
@@ -2295,10 +2406,28 @@ const GK_ESTILOS = {
   relieve:   { radio: 4, borde: 1.5, sombra: { dx: 3, dy: 3, blur: 0, color: () => 'rgba(30,33,48,0.24)' } },
   degradado: { radio: 5, borde: 1,   sombra: { dx: 0, dy: 3, blur: 7, color: c => gkMezcla(c, '#1e2130', 0.35, 0.45) } },
   trama:     { radio: 2, borde: 1.5, sombra: { dx: 2, dy: 2, blur: 0, color: () => 'rgba(30,33,48,0.16)' } },
-  contorno:  { radio: 8, borde: 2,   sombra: { dx: 0, dy: 2, blur: 5, color: c => gkMezcla(c, '#1e2130', 0.2, 0.35) } }
+  contorno:  { radio: 8, borde: 2,   sombra: { dx: 0, dy: 2, blur: 5, color: c => gkMezcla(c, '#1e2130', 0.2, 0.35) } },
+  neon:      { radio: 9, borde: 0,   sombra: { dx: 0, dy: 0, blur: 10, color: c => gkMezcla(c, c, 0, 0.6) } }
 };
 const GK_COLOR = { pedidos: '#2563eb', costo: '#e05c00', kumo: '#0284c7', vtas: '#7c3aed' };
 let GK_ESTILO = 'relieve';
+let GK_TEMA = document.documentElement.dataset.tema === 'oscuro' ? 'oscuro' : 'claro';
+// Versión de cada color para fondo oscuro (validada para daltonismo sobre #171a3a)
+const GK_OSCURO = {
+  '#2563eb': '#5b8cff', '#e05c00': '#e8701f', '#0284c7': '#1aa0dc', '#7c3aed': '#9271f2',
+  '#257de0': '#338ced', '#f47230': '#e76624', '#00b894': '#00a888', '#f2a600': '#d28e05',
+  '#ee7fac': '#e24d8b', '#008a17': '#0aac23', '#6a4ce2': '#9887ef', '#ec4647': '#eb6263',
+  '#0e7490': '#22a5c4', '#9d3b1c': '#c8643c'
+};
+function gkTono(c) { return GK_TEMA === 'oscuro' ? (GK_OSCURO[c] || c) : c; }
+function gkSuperficie() { return GK_TEMA === 'oscuro' ? '#171a3a' : '#ffffff'; }
+function gkTinta(secundaria) { return GK_TEMA === 'oscuro' ? (secundaria ? '#aab0d8' : '#e9ebff') : (secundaria ? '#4a5568' : '#1e2130'); }
+// En oscuro las sombras se vuelven brillo de color (efecto neón de las referencias)
+function gkSombra() {
+  if (GK_TEMA !== 'oscuro' || GK_ESTILO === 'neon') return GK_ESTILOS[GK_ESTILO].sombra;
+  if (GK_ESTILO === 'relieve') return { dx: 3, dy: 3, blur: 0, color: () => 'rgba(0,0,0,0.55)' };
+  return { dx: 0, dy: 0, blur: 11, color: c => gkMezcla(c, c, 0, 0.5) };
+}
 try { const g = localStorage.getItem('gk_estilo_graficas'); if (GK_ESTILOS[g]) GK_ESTILO = g; } catch (e) {}
 
 // Mezcla dos colores hex; t = proporción del segundo
@@ -2310,11 +2439,11 @@ function gkMezcla(a, b, t, alfa = 1) {
 
 const _gkTramas = {};
 function gkTrama(color, tipo) {
-  const k = color + (tipo % 5);
+  const k = color + (tipo % 5) + GK_TEMA;
   if (_gkTramas[k]) return _gkTramas[k];
   const c = document.createElement('canvas'); c.width = c.height = 16;
   const x = c.getContext('2d');
-  x.fillStyle = gkMezcla(color, '#ffffff', 0.72); x.fillRect(0, 0, 16, 16);
+  x.fillStyle = gkMezcla(color, gkSuperficie(), 0.72); x.fillRect(0, 0, 16, 16);
   x.strokeStyle = x.fillStyle = color; x.lineWidth = 4;
   const linea = (...p) => { x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(p[2], p[3]); x.stroke(); };
   const diagonal = () => { linea(-4, 4, 4, -4); linea(-4, 20, 20, -4); linea(12, 20, 20, 12); };
@@ -2331,10 +2460,14 @@ function gkTrama(color, tipo) {
 
 // Propiedades de un dataset según el estilo activo (se recalculan al cambiar de estilo)
 function gkRelleno(color, i = 0) {
-  return GK_ESTILO === 'trama' ? gkTrama(color, i)
-    : GK_ESTILO === 'contorno' ? gkMezcla(color, '#ffffff', 0.8) : color;
+  const c = gkTono(color);
+  return GK_ESTILO === 'trama' ? gkTrama(c, i)
+    : GK_ESTILO === 'contorno' ? gkMezcla(c, gkSuperficie(), GK_TEMA === 'oscuro' ? 0.68 : 0.8) : c;
 }
-function gkBorde(color) { return GK_ESTILO === 'relieve' ? gkMezcla(color, '#1e2130', 0.5) : color; }
+function gkBorde(color) {
+  const c = gkTono(color);
+  return GK_ESTILO === 'relieve' ? gkMezcla(c, GK_TEMA === 'oscuro' ? '#ffffff' : '#1e2130', GK_TEMA === 'oscuro' ? 0.3 : 0.5) : c;
+}
 function gkBarra(color, i = 0, apilada = false) {
   return {
     gkColor: color,
@@ -2394,29 +2527,39 @@ function gkRutaArco(ctx, el) {
 const gkPluginSombra = {
   id: 'gkSombra',
   beforeDatasetsDraw(chart) {
-    const ctx = chart.ctx, e = GK_ESTILOS[GK_ESTILO], s = e.sombra, dpr = chart.currentDevicePixelRatio;
+    const ctx = chart.ctx, e = GK_ESTILOS[GK_ESTILO], s = gkSombra(), dpr = chart.currentDevicePixelRatio;
     const radio = gkApilada(chart) ? 2 : e.radio;
+    const cajas = gkCajas(chart);
     ctx.save();
-    ctx.fillStyle = '#fff';
+    if (GK_ESTILO === 'neon') {
+      // Pista de fondo a todo lo largo, como las barras de progreso de las referencias
+      const a = chart.chartArea;
+      ctx.fillStyle = GK_TEMA === 'oscuro' ? 'rgba(255,255,255,0.06)' : 'rgba(30,33,48,0.06)';
+      cajas.forEach(c => {
+        gkRuta(ctx, c.horizontal ? { x0: a.left, x1: a.right, y0: c.y0, y1: c.y1 } : { x0: c.x0, x1: c.x1, y0: a.top, y1: a.bottom }, radio);
+        ctx.fill();
+      });
+    }
+    ctx.fillStyle = gkSuperficie();
     ctx.shadowBlur = s.blur * dpr; ctx.shadowOffsetX = s.dx * dpr; ctx.shadowOffsetY = s.dy * dpr;
-    gkCajas(chart).forEach(c => { ctx.shadowColor = s.color(c.color); gkRuta(ctx, c, radio); ctx.fill(); });
+    cajas.forEach(c => { ctx.shadowColor = s.color(gkTono(c.color)); gkRuta(ctx, c, radio); ctx.fill(); });
     if (chart.config.type === 'doughnut') chart.getDatasetMeta(0).data.forEach((el, i) => {
-      ctx.shadowColor = s.color(chart.data.datasets[0].gkColores[i]);
+      ctx.shadowColor = s.color(gkTono(chart.data.datasets[0].gkColores[i]));
       gkRutaArco(ctx, el); ctx.fill();
     });
     ctx.restore();
   },
   beforeDatasetDraw(chart, { meta }) {
     if (meta.type !== 'line') return;
-    const ctx = chart.ctx, s = GK_ESTILOS[GK_ESTILO].sombra, dpr = chart.currentDevicePixelRatio;
+    const ctx = chart.ctx, s = gkSombra(), dpr = chart.currentDevicePixelRatio;
     ctx.save();
-    ctx.shadowColor = s.color(chart.data.datasets[meta.index].gkColor || GK_COLOR.kumo);
+    ctx.shadowColor = s.color(gkTono(chart.data.datasets[meta.index].gkColor || GK_COLOR.kumo));
     ctx.shadowBlur = s.blur * dpr; ctx.shadowOffsetX = s.dx * dpr; ctx.shadowOffsetY = (s.dy + 1) * dpr;
   },
   afterDatasetDraw(chart, { meta }) {
     const ctx = chart.ctx;
     if (meta.type === 'line') { ctx.restore(); return; }
-    if (GK_ESTILO !== 'degradado') return;
+    if (GK_ESTILO !== 'degradado' && GK_ESTILO !== 'neon') return;
     // Velo blanco que se desvanece hacia la punta: da el degradado sin cambiar el color de la serie
     ctx.save();
     meta.data.forEach((el, i) => {
@@ -2427,10 +2570,13 @@ const gkPluginSombra = {
         g = ctx.createRadialGradient(a.x, a.y, Math.max(0, a.innerRadius), a.x, a.y, Math.max(1, a.outerRadius));
       } else {
         const c = gkCaja(el);
-        gkRuta(ctx, c, 3, 1);
+        gkRuta(ctx, c, GK_ESTILO === 'neon' ? 9 : 3, GK_ESTILO === 'neon' ? 0 : 1);
         g = el.horizontal ? ctx.createLinearGradient(c.x0, 0, c.x1, 0) : ctx.createLinearGradient(0, c.y1, 0, c.y0);
       }
-      g.addColorStop(0, 'rgba(255,255,255,0.62)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      // Degradado: claro en la base. Neón: brillo en la punta
+      const fuerte = GK_TEMA === 'oscuro' ? 0.42 : 0.62;
+      const [ini, fin] = GK_ESTILO === 'neon' ? [0, 0.5] : [fuerte, 0];
+      g.addColorStop(0, `rgba(255,255,255,${ini})`); g.addColorStop(1, `rgba(255,255,255,${fin})`);
       ctx.fillStyle = g; ctx.fill();
     });
     ctx.restore();
@@ -2444,14 +2590,14 @@ const gkPluginValores = {
     if (!op || !op.formato) return;
     const ctx = chart.ctx, fuente = "'Segoe UI', system-ui, sans-serif";
     ctx.save();
-    ctx.fillStyle = '#1e2130'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = gkTinta(); ctx.textBaseline = 'middle';
     if (chart.config.type === 'doughnut') {
       const el = chart.getDatasetMeta(0).data[0];
       if (el) {
         const total = chart.data.datasets[0].data.reduce((s, v, i) => s + (chart.getDataVisibility(i) ? v : 0), 0);
         ctx.textAlign = 'center';
         ctx.font = '700 17px ' + fuente; ctx.fillText(op.formato(total), el.x, el.y - 6);
-        ctx.fillStyle = '#4a5568';
+        ctx.fillStyle = gkTinta(true);
         ctx.font = '10px ' + fuente; ctx.fillText(op.pie || '', el.x, el.y + 10);
       }
     } else {
@@ -2474,9 +2620,39 @@ const _gkVisor = 'IntersectionObserver' in window ? new IntersectionObserver(ent
   const chart = Chart.getChart(en.target);
   if (chart && performance.now() - chart.$gkInicio > 300) gkAnimar(chart);
 })) : null;
+const GK_MAPA_OSCURO = { '#1e2130': '#e9ebff', '#64748b': '#9aa0c8', '#4a5568': '#aab0d8', '#94a3b8': '#9ca3cc', '#e2e8f0': '#272b55', '#eef1f7': '#262a52' };
+const GK_MAPA_CLARO = Object.fromEntries(Object.entries(GK_MAPA_OSCURO).map(([a, b]) => [b, a]));
+function gkPintar(obj, mapa) {
+  Object.keys(obj).forEach(k => {
+    const v = obj[k];
+    if (typeof v === 'string' && /color/i.test(k) && mapa[v]) obj[k] = mapa[v];
+    else if (v && typeof v === 'object' && !Array.isArray(v) && [Object.prototype, null].includes(Object.getPrototypeOf(v))) gkPintar(v, mapa);
+  });
+}
+function gkDefaultsTema() {
+  if (!window.Chart) return;
+  const o = GK_TEMA === 'oscuro';
+  Chart.defaults.color = o ? '#aab0d8' : '#4a5568';
+  Chart.defaults.borderColor = o ? 'rgba(255,255,255,0.08)' : 'rgba(30,33,48,0.1)';
+  Object.assign(Chart.defaults.plugins.tooltip, o
+    ? { backgroundColor: '#20234a', titleColor: '#e9ebff', bodyColor: '#e9ebff', borderColor: '#3b4080' }
+    : { backgroundColor: '#fff', titleColor: '#1e2130', bodyColor: '#1e2130', borderColor: '#b8c2d8' });
+}
+function gkTemaChart(chart) {
+  if ((chart.$gkTema || 'claro') === GK_TEMA) return;
+  gkPintar(chart.config.options, GK_TEMA === 'oscuro' ? GK_MAPA_OSCURO : GK_MAPA_CLARO);
+  chart.$gkTema = GK_TEMA;
+}
+// Cambia el tema de todas las gráficas (lo usan el botón y la exportación a Word)
+function gkTemaGraficas(tema, modo) {
+  GK_TEMA = tema;
+  gkDefaultsTema();
+  [...Object.values(charts), ...Object.values(compCharts)].forEach(ch => { gkTemaChart(ch); ch.update(modo); });
+}
 const gkPluginEntrada = {
   id: 'gkEntrada',
   afterInit(chart) {
+    gkTemaChart(chart);
     chart.$gkInicio = performance.now();
     if (_gkVisor && Chart.defaults.animation) { _gkVisor.unobserve(chart.canvas); _gkVisor.observe(chart.canvas); }
   }
@@ -2495,6 +2671,7 @@ if (window.Chart) {
     backgroundColor: '#fff', titleColor: '#1e2130', bodyColor: '#1e2130', borderColor: '#b8c2d8', borderWidth: 1,
     cornerRadius: 6, padding: 9, boxPadding: 4
   });
+  gkDefaultsTema();
 }
 
 function setEstiloGraficas(nombre) {
@@ -2504,7 +2681,16 @@ function setEstiloGraficas(nombre) {
   gkMarcarEstilo();
   [...Object.values(charts), ...Object.values(compCharts)].forEach(gkAnimar);
 }
+function setTema(tema) {
+  if (tema !== 'claro' && tema !== 'oscuro') return;
+  document.documentElement.dataset.tema = tema;
+  try { localStorage.setItem('gk_tema', tema); } catch (e) {}
+  gkTemaGraficas(tema);
+  gkMarcarEstilo();
+  if (RAW.length) renderPlazoTable(); // sus colores de plazo dependen del tema
+}
 function gkMarcarEstilo() {
+  document.querySelectorAll('#tema-sel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === GK_TEMA));
   document.body.dataset.estilo = GK_ESTILO;
   document.querySelectorAll('#estilo-sel button').forEach(b => b.setAttribute('aria-pressed', b.dataset.estilo === GK_ESTILO));
 }
@@ -2545,7 +2731,7 @@ const PLAZO_COLORS = {
   'ENVIO POR PAQUETERIA': '#94a3b8',
   'default': '#64748b'
 };
-function plazoColor(p) { return PLAZO_COLORS[p] || PLAZO_COLORS['default']; }
+function plazoColor(p) { return gkTono(PLAZO_COLORS[p] || PLAZO_COLORS['default']); }
 
 // ===== CHART: Pedidos por centro =====
 function renderChartPedidosCentro() {
@@ -2611,7 +2797,7 @@ function renderChartPlazo() {
     const datasets = allPlazos.map(p => ({
       label: p,
       data: top15.map(c => centroMap[c] && centroMap[c][p] ? centroMap[c][p].size : 0),
-      ...gkBarra(plazoColor(p), pos(p), true)
+      ...gkBarra(PLAZO_COLORS[p] || PLAZO_COLORS['default'], pos(p), true)
     }));
 
     const canvasId = idx === 0 ? 'chartPlazoKumo' : 'chartPlazoVtas';
@@ -4217,6 +4403,7 @@ async function descargarPDFRealPorCentroZip() {
     // Contenedor oculto para renderizar cada centro
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:1100px;background:#fff;z-index:-1;';
+    wrap.dataset.tema = 'claro';
     document.body.appendChild(wrap);
 
     for (const centro of centrosParaDoc) {
@@ -4322,6 +4509,7 @@ async function descargarPNGPorCentroZip() {
 
     const wrap = document.createElement('div');
     wrap.style.cssText = 'position:fixed;left:-9999px;top:0;width:1180px;background:#fff;z-index:-1;padding:16px;';
+    wrap.dataset.tema = 'claro';
     document.body.appendChild(wrap);
 
     for (const centro of centrosParaDoc) {
@@ -5729,8 +5917,8 @@ function avRenderTendencia() {
       labels: tramos.map(x => [`${avFechaCorta(x.fA)} → ${avFechaCorta(x.fB)}`, `${x.dias} d`]),
       datasets: series.map(([k, color, pointStyle]) => ({
         label: nombre(k), data: tramos.map(x => avPct(x.res.total[k])), detalle: tramos.map(x => x.res.total[k]),
-        gkColor: color, borderColor: color, borderWidth: 2.5, pointStyle, pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 2, tension: 0,
-        backgroundColor: () => GK_ESTILO === 'contorno' || GK_ESTILO === 'trama' ? '#ffffff' : color,
+        gkColor: color, borderColor: () => gkTono(color), borderWidth: 2.5, pointStyle, pointRadius: 5, pointHoverRadius: 7, pointBorderWidth: 2, tension: 0,
+        backgroundColor: () => GK_ESTILO === 'contorno' || GK_ESTILO === 'trama' ? gkSuperficie() : gkTono(color),
         borderDash: () => GK_ESTILO === 'trama' ? { GEN: [], ALE: [7, 4] }[k] || [2, 3] : []
       }))
     },
